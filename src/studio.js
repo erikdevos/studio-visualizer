@@ -43,7 +43,7 @@ export class Studio {
   // ------------------------------------------------------------ state <-> scene
   load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
   /** what is drawn: cables, and the lights and screens of the gear */
-  showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.showRoom(v.room); LIT.value = +v.lit; this.stage.touch(); }
+  showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); LIT.value = +v.lit; this.stage.touch(); }
   /** what casts the soft shadow when the room is hidden: [x, z, width, depth, turn, blur, strength] */
   footing() {
     const low = this.desks.flatMap((D) => D.surfaces[0].rects.map(([a, b, c, d]) => [...plan.toRoom(D.plan, (a + b) / 2, (c + d) / 2), b - a, d - c, D.plan.r, 0.42, 0.8]));
@@ -105,7 +105,7 @@ export class Studio {
     const n = lights || (d.W > 1.5 ? 3 : 2), k3 = lights ? 1.4 : 1; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(k.stripColor, 0.5 * k3 * k.stripPower, 2.4, 1.3); l.position.set((-0.5 + (i + 0.5) / n) * w, y + 0.012, z - 0.055); d.group.add(l); }
   }
   setRoom() {
-    const P = this.plans, e = plan.extent(P), zb = plan.wallLine(P), C = this.stage.controls; this.stage.setRoom(this.state.room); this.stage.fit(zb, e, P.length === 1);
+    const P = this.plans, e = plan.extent(P), zb = plan.wallLine(P), C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.setRoom(this.state.room); this.stage.fit(zb, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
     C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9); this.showDesk();
   }
   // ------------------------------------------------------------ several desks
@@ -156,7 +156,7 @@ export class Studio {
   haulMove(e) {
     const H = this.haul; if (!H.live) { if (Math.hypot(e.clientX - H.x0, e.clientY - H.y0) < 5) return; H.live = true; document.body.classList.add('dragging'); }
     const p = this.cast(e.clientX, e.clientY).intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -H.y), new THREE.Vector3()); if (!p) return; const c = (v) => Math.round(Math.min(5.5, Math.max(-5.5, v)) * 100) / 100, P = this.plans;
-    H.d.plan.x = c(p.x + H.off[0]); H.d.plan.z = c(p.z + H.off[1]); if (!e.altKey) plan.snap(P, this.at); H.bad = plan.blocked(P, this.at); this.stand(H.d); const w = plan.wallLine(P); if (w < this.stage.zWall + 0.07) this.stage.fit(w, plan.extent(P), false); this.showDesk(H.bad); this.wires.mark();
+    H.d.plan.x = c(p.x + H.off[0]); H.d.plan.z = c(p.z + H.off[1]); if (!e.altKey) plan.snap(P, this.at); H.bad = plan.blocked(P, this.at); this.stand(H.d); const w = plan.wallLine(P); if (w < this.stage.zBack) this.stage.fit(w, plan.extent(P), false); this.showDesk(H.bad); this.wires.mark();
   }
   haulEnd(cancel) {
     const H = this.haul; if (!H) return; this.haul = null; this.stage.controls.enabled = true; document.body.classList.remove('dragging'); if (!H.live) return; const P = this.plans;

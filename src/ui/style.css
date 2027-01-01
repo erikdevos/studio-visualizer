@@ -16,7 +16,7 @@ canvas { display: block; }
 .dock header { padding: 16px 18px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .dock h1 { margin: 0; font-size: 21px; font-weight: 750; font-stretch: 116%; letter-spacing: -.01em; }
 .dock header span { font-size: 12px; color: var(--soft); font-stretch: 88%; white-space: nowrap; }
-.steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 0 18px 14px; border-bottom: 1px solid var(--line); }
+.steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0 18px 14px; border-bottom: 1px solid var(--line); }
 .steps button { display: grid; justify-items: center; min-width: 0; gap: 5px; font-size: 12px; font-weight: 600; font-stretch: 84%; color: var(--ink); }
 .steps i { width: 7px; height: 7px; border-radius: 50%; background: #6d3a35; box-shadow: inset 0 1px 1px rgba(0,0,0,.5); }
 .steps b { width: 100%; height: 38px; border-radius: 4px; background: var(--c); display: grid; place-items: center; font-size: 14px; color: rgba(0,0,0,.72); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.4); transition: transform .08s; }
@@ -103,3 +103,4 @@ body.dragging, body.dragging * { cursor: grabbing !important; } body.dragging .i
 
 .menus { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -6px 0 13px; } .pickone { min-width: 0; width: 100%; height: 34px; padding: 0 8px; font-size: 12.5px; font-weight: 600; background: var(--face); border: 0; border-radius: var(--r); box-shadow: 0 1px 2px rgba(0,0,0,.25); text-overflow: ellipsis; cursor: pointer; } .pickone.on { background: #1d1f21; color: #fff; }
 .body h2.series { display: flex; justify-content: space-between; align-items: baseline; font-size: 13.5px; margin: 18px 0 8px; } h2.series span { font-size: 12px; font-weight: 500; color: var(--soft); }
+.gap { margin-top: 10px; } .mood { justify-content: flex-start; text-align: left; }

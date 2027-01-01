@@ -3,6 +3,7 @@ import { where } from '../scene/highlight.js';
 import { REG, MINE, devices, props } from '../registry.js';
 import { LAYOUTS, TOPS, LEGS } from '../scene/desk.js';
 import { FLOORS } from '../scene/stage.js';
+import { WALLS, COVERS, SIDES, MOODS } from '../scene/walls.js';
 import { ARRANGE, MAX_DESKS } from '../scene/plan.js';
 import * as store from '../store.js';
 import { BPM } from '../scene/clock.js';
@@ -20,14 +21,14 @@ const LAY = { small: '<rect x="13" y="6" width="20" height="13" rx="1"/>', wide:
 const slider = (label, [min, max], val, unit, onLive, onDone, step = 1) => { const f = (v) => (typeof unit === 'function' ? unit(v) : `${Math.round(v)}${unit}`), out = h('output', {}, f(val)); return h('label', { className: 'row' }, h('span', {}, label), out, h('input', { type: 'range', min, max, step, value: val, oninput: (e) => { out.textContent = f(+e.target.value); onLive(+e.target.value); }, onchange: onDone })); };
 const CN = { '#1d1e20': 'Black', '#1e1f21': 'Black', '#26282b': 'Black', '#e9e8e3': 'White', '#eceae4': 'White', oak: 'Oak', walnut: 'Walnut', '#8d9092': 'Grey', '#7d8286': 'Grey', '#b9bcbf': 'Silver', '#c8402f': 'Red', '#3f6b57': 'Green', '#d9a441': 'Brass', '#e6b72e': 'Yellow', '#b8673a': 'Copper', '#ffc58a': 'Warm white', '#fff1dc': 'Neutral white', '#ff7a3d': 'Orange', '#ff3f6e': 'Pink', '#7a5cff': 'Violet', '#2fb8ff': 'Blue', '#3ee6a0': 'Mint' };
 const paint = { oak: '#c9a26d', walnut: '#6b4530' };
-const swatches = (label, list, val, set, custom = true) => { const w = h('div', { className: 'swatches', role: 'group', 'aria-label': label }); const draw = (v) => { w.replaceChildren(...list.map((c) => h('button', { type: 'button', title: CN[c] || c, 'aria-label': `${label}: ${CN[c] || c}`, 'aria-pressed': String(c === v), style: `background:${paint[c] || c}`, onclick: () => { draw(c); set(c, true); } })), custom ? h('label', { title: 'Pick your own colour', className: list.includes(v) ? '' : 'on' }, h('input', { type: 'color', 'aria-label': `${label}: own colour`, value: v?.[0] === '#' ? v : '#888888', oninput: (e) => set(e.target.value, false), onchange: (e) => { draw(e.target.value); set(e.target.value, true); } })) : ''); }; draw(val); return w; };
+const swatches = (label, list, val, set, custom = true, names) => { const nm = (c, n) => names?.[n] || CN[c] || c; const w = h('div', { className: 'swatches', role: 'group', 'aria-label': label }); const draw = (v) => { w.replaceChildren(...list.map((c, n) => h('button', { type: 'button', title: nm(c, n), 'aria-label': `${label}: ${nm(c, n)}`, 'aria-pressed': String(c === v), style: `background:${paint[c] || c}`, onclick: () => { draw(c); set(c, true); } })), custom ? h('label', { title: 'Pick your own colour', className: list.includes(v) ? '' : 'on' }, h('input', { type: 'color', 'aria-label': `${label}: own colour`, value: v?.[0] === '#' ? v : '#888888', oninput: (e) => set(e.target.value, false), onchange: (e) => { draw(e.target.value); set(e.target.value, true); } })) : ''); }; draw(val); return w; };
 
 /** two-tone sample of a colour version: body and accent */
 const dot = (c) => { const [a, b] = c.sw || [c.body, c.body]; return h('span', { className: 'sw', style: `background:linear-gradient(135deg, ${a} 50%, ${b} 50%)` }); };
 
 export function mountUI(studio, history, actions, clock) {
   const S = () => studio.state, D = () => studio.desk.plan, body = h('div', { className: 'body', role: 'tabpanel', id: 'panel' }), count = h('span');
-  let tab = 'gear', roomOn = true, q = '', filter = 'mine', brand = '', series = '', mine = new Set(MINE);
+  let tab = 'gear', roomOn = true, q = '', side = 'back', filter = 'mine', brand = '', series = '', mine = new Set(MINE);
   try { const m = JSON.parse(localStorage.getItem('studio-planner.mine')); if (Array.isArray(m)) mine = new Set(m); } catch { /* keep the default list */ }
   const commit = () => studio.commit();
   const liveDesk = () => { studio.rebuildDesk(true); if (studio.crowded) toast(`${studio.crowded} ${studio.crowded > 1 ? 'items don\'t' : 'item doesn\'t'} fit on the desk any more. Go bigger, or remove something.`); else document.querySelector('.toast')?.remove(); };
@@ -73,7 +74,7 @@ export function mountUI(studio, history, actions, clock) {
       h('div', { className: 'opts c2', style: 'margin-top:7px' }, act('Same look for all', () => { studio.sameLook(); toast('All desks have the same colours, legs and height now.'); }), act('Remove this desk', () => { const lost = studio.removeDesk(); seeAll(); toast(lost ? `Desk removed. ${lost} ${lost > 1 ? 'items' : 'item'} had no room on the other desks. Undo brings everything back.` : 'Desk removed. Undo brings it back.'); }))];
   };
 
-  // ---- the five steps
+  // ---- the steps
   const seg = (cls, opts, cur, set) => { const w = h('div', { className: `opts ${cls}`, role: 'radiogroup' }); const draw = (v) => w.replaceChildren(...opts.map(([k, label, pre]) => { const b = h('button', { type: 'button', role: 'radio', className: 'opt' + (cls.includes('lays') ? ' lay' : ''), 'aria-checked': String(k === v), onclick: () => { draw(k); set(k); } }); if (pre) b.innerHTML = pre; b.append(label); return b; })); draw(cur); return w; };
   const FILTERS = [['mine', 'My gear'], ['all', 'Everything'], ['synth', 'Synths'], ['drum', 'Drums'], ['sequencer', 'Sequencers'], ['pedal', 'Pedals'], ['other', 'Samplers, FX']];
   /** softboxes above the desks */
@@ -91,6 +92,12 @@ export function mountUI(studio, history, actions, clock) {
     draw(); return [h('h2', {}, 'Softbox on the ceiling'), seg('c2', [[false, 'Off'], [true, 'On']], b.on, (v) => { b.on = v; live(); commit(); draw(); }), on];
   };
   const onDesk = () => (many() ? [h('div', { className: 'ondesk' }, h('span', {}, 'Goes on desk'), ...deskPick('Goes on desk').slice(1))] : []);
+  /** a ready-made look; undo brings the old one back */
+  const mood = (m) => {
+    const r = S().room; r.light = m.light; r.floor = m.floor; Object.keys(SIDES).forEach((k, n) => { r.walls[k] = { ...m.walls[n] }; }); Object.assign(r.box, { on: !!m.box }, m.box);
+    for (const d of studio.plans) { d.strip = !!m.strip; if (m.strip) [d.stripColor, d.stripPower] = m.strip; }
+    S().view.room = true; studio.showView(); studio.rebuildDesk(true); commit(); sync(); show(); toast(`${m.name}. Undo brings your own look back.`);
+  };
   const PANELS = {
     desk: () => {
       const d = D(), L = LAYOUTS[d.layout], out = [];
@@ -103,9 +110,20 @@ export function mountUI(studio, history, actions, clock) {
       if (d.mat === 'paint') out.push(h('div', { style: 'margin-top:12px' }, swatches('Top colour', ['#3f5a50', '#b5432f', '#d9a441', '#34445c', '#cfcac0', '#8d9092'], d.color, (c, end) => { d.color = c; liveDesk(); end && commit(); })));
       out.push(h('h2', {}, 'Legs'), seg('c2', Object.entries(LEGS), d.legs, (k) => { d.legs = k; liveDesk(); commit(); show(); }));
       if (d.legs !== 'panel') out.push(h('div', { style: 'margin-top:12px' }, swatches('Leg colour', ['#1d1e20', '#e9e8e3', '#8d9092', '#c9a26d', '#c8402f'], d.legColor, (c, end) => { d.legColor = c; liveDesk(); end && commit(); })));
-      const r = S().room, live = () => studio.setRoom();
-      roomOn = S().view.room; if (!roomOn) out.push(h('div', { className: 'hint', style: 'margin-top:18px' }, 'The wall and floor are hidden at the moment.', h('button', { type: 'button', className: 'opt', style: 'width:100%;margin-top:7px', onclick: () => studio.setView('room', true) }, 'Show wall and floor')));
-      out.push(h('h2', {}, 'Wall'), swatches('Wall', ['#7f8d86', '#d9d6cd', '#51606e', '#a9745a', '#3a3f43', '#c2a9a1'], r.wall, (c, end) => { r.wall = c; live(); end && commit(); }), h('h2', {}, 'Floor'), seg('c3', Object.entries(FLOORS).map(([k, v]) => [k, { oak: 'Oak', grey: 'Grey', dark: 'Dark' }[k], `<span class="sw" style="background:${v[0]}"></span>`]), r.floor, (k) => { r.floor = k; live(); commit(); }), h('h2', {}, 'Carpets'), h('p', { className: 'hint' }, 'Click one to lay it under the desk. Click a carpet in the room to select it, then drag it where you like.'), cards(props('rug')));
+      return out;
+    },
+    room: () => {
+      const r = S().room, live = () => studio.setRoom(), out = [];
+      roomOn = S().view.room; if (!roomOn) out.push(h('div', { className: 'hint', style: 'margin-top:18px' }, 'The walls and floor are hidden at the moment.', h('button', { type: 'button', className: 'opt', style: 'width:100%;margin-top:7px', onclick: () => studio.setView('room', true) }, 'Show walls and floor')));
+      out.push(h('h2', {}, 'Mood'), h('p', { className: 'hint' }, 'Sets the daylight, walls, floor, LED strip and softbox together. Your gear and lamps stay as they are.'), h('div', { className: 'opts c2' }, Object.values(MOODS).map((m) => h('button', { type: 'button', className: 'opt mood', onclick: () => mood(m) }, h('span', { className: 'sw', style: `background:linear-gradient(135deg, ${m.sw[0]} 50%, ${m.sw[1]} 50%)` }), m.name))));
+      const on = h('div'), walls = r.walls, draw = () => {
+        const w = walls[side], T = WALLS[w.t], K = COVERS[w.k]; on.replaceChildren(h('div', { className: 'gap' }, seg('c2', [...(side === 'back' ? [] : [['open', 'No wall']]), ...Object.entries(WALLS).map(([k, v]) => [k, v.name, `<span class="sw" style="background:${v.colors[0]}"></span>`])], w.t, (k) => { w.t = k; if (WALLS[k]) w.c = WALLS[k].colors[0]; live(); commit(); draw(); })));
+        if (!T) return; on.append(h('div', { className: 'gap' }, swatches('Wall colour', T.colors, w.c, (c, end) => { w.c = c; live(); end && commit(); }, true, T.names)),
+          h('h2', {}, 'On this wall'), seg('c2', Object.entries(COVERS).map(([k, v]) => [k, v.name]), w.k, (k) => { w.k = k; w.kc = COVERS[k].colors[0]; live(); commit(); draw(); }));
+        if (w.k !== 'none') on.append(h('div', { className: 'gap' }, swatches(`${K.name} colour`, K.colors, w.kc, (c, end) => { w.kc = c; live(); end && commit(); }, true, K.names)));
+        const same = Object.keys(SIDES).every((k) => JSON.stringify(walls[k]) === JSON.stringify(w)); if (!same) on.append(h('button', { type: 'button', className: 'opt', style: 'width:100%;margin-top:12px', onclick: () => { for (const k in SIDES) Object.assign(walls[k], w); live(); commit(); draw(); } }, 'Make all four walls like this'));
+      };
+      draw(); out.push(h('h2', {}, 'Walls'), seg('c4', Object.entries(SIDES), side, (k) => { side = k; draw(); }), on, h('h2', {}, 'Floor'), seg('c3', Object.entries(FLOORS).map(([k, v]) => [k, { oak: 'Oak', grey: 'Grey', dark: 'Dark' }[k], `<span class="sw" style="background:${v[0]}"></span>`]), r.floor, (k) => { r.floor = k; live(); commit(); }), h('h2', {}, 'Carpets'), h('p', { className: 'hint' }, 'Click one to lay it under the desk. Click a carpet in the room to select it, then drag it where you like.'), cards(props('rug')));
       return out;
     },
     gear: () => {
@@ -148,7 +166,7 @@ export function mountUI(studio, history, actions, clock) {
         h('h2', {}, 'Look around'), h('div', { className: 'opts c2' }, h('button', { type: 'button', className: 'opt', onclick: () => actions.view('under') }, 'Under the desk'), h('button', { type: 'button', className: 'opt', onclick: () => actions.view('angle') }, 'Back to the desk'))].filter(Boolean);
     },
   };
-  const STEPS = [['desk', 'Desk', '#dc4a35'], ['gear', 'Gear', '#e87a33'], ['stands', 'Stands', '#eda43a'], ['lights', 'Lights', '#ecd05a'], ['sound', 'Speakers', '#f3efdf'], ['cables', 'Cables', '#8fbab4']];
+  const STEPS = [['desk', 'Desk', '#dc4a35'], ['gear', 'Gear', '#e87a33'], ['stands', 'Stands', '#eda43a'], ['lights', 'Lights', '#ecd05a'], ['sound', 'Sound', '#f3efdf'], ['cables', 'Cables', '#8fbab4'], ['room', 'Room', '#7f95b8']];
   const steps = h('div', { className: 'steps', role: 'tablist', 'aria-label': 'Build your studio' }, STEPS.map(([k, l, c], i) => h('button', { type: 'button', role: 'tab', id: 't-' + k, 'aria-controls': 'panel', style: `--c:${c}`, onclick: () => { studio.connect(null); tab = k; show(true); } }, h('i'), h('b', {}, String(i + 1)), h('span', {}, l))));
   function show(top) { const y = body.scrollTop; studio.setDeskMode(tab === 'desk'); for (const b of steps.children) b.setAttribute('aria-selected', String(b.id === 't-' + tab)); body.setAttribute('aria-labelledby', 't-' + tab); body.replaceChildren(...PANELS[tab]()); body.scrollTop = top ? 0 : y; }
   const dock = h('aside', { className: 'dock', 'aria-label': 'Planner' }, h('header', {}, h('h1', {}, 'Studio Planner'), count), steps, body);
@@ -166,7 +184,7 @@ export function mountUI(studio, history, actions, clock) {
   let was = null; const beat = (pos) => { const on = pos >= 0 && pos % 4 < 1.4; if (on !== was) { was = on; lamp.classList.toggle('on', on); } };
   const showTempo = () => { const on = clock.playing, t = on ? 'Stop the lights (space)' : 'Start the lights (space)'; if (play.title !== t) { play.title = t; play.setAttribute('aria-label', on ? 'Stop' : 'Play'); icon.innerHTML = on ? STOP : PLAY; } if (document.activeElement !== bpm) bpm.value = S().tempo.bpm; };
   // ---- what is shown
-  const eye = [['cables', 'Cables', 'C'], ['patch', 'Patch cables', 'P'], ['lit', 'LEDs & screens', 'L'], ['tags', 'Name tags', 'T'], ['room', 'Wall & floor', 'W']].map(([k, l, key]) => { const b = h('button', { type: 'button', role: 'switch', onclick: () => studio.setView(k) }, h('span', {}, l), h('kbd', { title: `Shortcut: ${key}`, 'aria-hidden': 'true' }, key), h('i', { 'aria-hidden': 'true' })); b.show = () => { b.setAttribute('aria-checked', String(S().view[k])); return !S().view[k]; }; return b; });
+  const eye = [['cables', 'Cables', 'C'], ['patch', 'Patch cables', 'P'], ['lit', 'LEDs & screens', 'L'], ['tags', 'Name tags', 'T'], ['room', 'Walls & floor', 'W'], ['contact', 'Contact shadows', 'S']].map(([k, l, key]) => { const b = h('button', { type: 'button', role: 'switch', onclick: () => studio.setView(k) }, h('span', {}, l), h('kbd', { title: `Shortcut: ${key}`, 'aria-hidden': 'true' }, key), h('i', { 'aria-hidden': 'true' })); b.show = () => { b.setAttribute('aria-checked', String(S().view[k])); return !S().view[k]; }; return b; });
   const eyeBtn = h('button', { type: 'button', className: 'eyebtn', title: 'Choose what is shown', 'aria-expanded': 'false', onclick: () => display(!eyes.isConnected) }, 'Display');
   const eyes = h('div', { className: 'menu eye', role: 'group', 'aria-label': 'Display' }, h('h2', {}, 'Show'), eye);
   function display(open) { if (open) { menu(false); const r = eyeBtn.getBoundingClientRect(); document.body.append(eyes); eyes.style.top = `${r.bottom + 8}px`; eyes.style.left = `${Math.max(10, Math.min(r.left, innerWidth - eyes.offsetWidth - 10))}px`; } else eyes.remove(); eyeBtn.setAttribute('aria-expanded', String(open)); }
@@ -264,5 +282,5 @@ export function mountUI(studio, history, actions, clock) {
   addEventListener('resize', inset); inset();
   studio.on.select = inspect; studio.on.desk = () => { if (tab !== 'cables') show(); }; studio.on.wire = wirePanel; studio.on.link = () => wirePanel(); studio.on.linked = (ok) => { if (!ok) toast('Those two are already connected.'); if (tab === 'cables') show(); }; studio.on.nolink = () => toast('Cables go between devices, speakers, a laptop or headphones.'); studio.on.drag = (v) => { document.body.classList.toggle('dragging', v); if (!v) inspect(studio.item(studio.sel)); }; studio.on.tight = (n) => toast(`${n} ${n > 1 ? 'devices have' : 'device has'} no free spot on the desk now. Undo brings the rack back.`); studio.on.full = () => toast('No room there, so it went back.');
   const sync = () => { undo.disabled = !history.undoStack.length; redo.disabled = !history.redoStack.length; const n = S().items.filter((x) => REG.get(x.t).cat === 'device').length; count.textContent = `${n} ${n === 1 ? 'device' : 'devices'}`; day.value = S().room.light; showTempo(); showEyes(); };
-  return { sync, beat, show, toast, menu, help, refreshCards: () => { if (tab === 'cables' || (tab === 'desk' && roomOn !== S().view.room)) show(); else if (tab !== 'desk') for (const c of body.querySelectorAll('.card')) { const id = c.querySelector('canvas').dataset.id, on = S().items.some((x) => x.t === id), l = c.querySelector('.lit'); if (on && !l) c.append(h('span', { className: 'lit', title: 'In your setup' })); if (!on) l?.remove(); } }, inspect: () => inspect(studio.item(studio.sel)) };
+  return { sync, beat, show, toast, menu, help, refreshCards: () => { if (tab === 'cables' || (tab === 'room' && roomOn !== S().view.room)) show(); else if (tab !== 'desk' && tab !== 'room') for (const c of body.querySelectorAll('.card')) { const id = c.querySelector('canvas').dataset.id, on = S().items.some((x) => x.t === id), l = c.querySelector('.lit'); if (on && !l) c.append(h('span', { className: 'lit', title: 'In your setup' })); if (!on) l?.remove(); } }, inspect: () => inspect(studio.item(studio.sel)) };
 }

@@ -6,16 +6,19 @@ import { BPM } from './scene/clock.js';
 import { KINDS, defaultCables } from './scene/cables.js';
 import { ARRANGE, MAX_DESKS } from './scene/plan.js';
 import { BOX, PANELS, defaultBox } from './scene/softbox.js';
+import { WALLS, COVERS, defaultWalls } from './scene/walls.js';
 
 const KEY = 'studio-planner.current', SAVED = 'studio-planner.saved';
 export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
-export const defaultRoom = () => ({ light: 0.55, wall: '#7f8d86', floor: 'oak', box: defaultBox() });
-export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true }, items: [] });
+export const defaultRoom = () => ({ light: 0.55, walls: defaultWalls(), floor: 'oak', box: defaultBox() });
+export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true, contact: true }, items: [] });
 
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const hexc = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 /** the ceiling light */
 const boxOf = (b) => { const d = defaultBox(), o = { ...d, on: b?.on === true, n: PANELS.includes(b?.n) ? b.n : d.n }; for (const [k, [lo, hi]] of Object.entries(BOX)) o[k] = num(b?.[k], lo, hi, d[k]); return o; };
+/** the four walls; `old` is the one wall colour of setups from before there were more walls */
+const wallsOf = (M, old) => { const d = defaultWalls(); d.back.c = hexc(old, d.back.c); for (const [k, w] of Object.entries(d)) { const v = M?.[k]; if (!v || typeof v !== 'object') continue; if (Object.hasOwn(WALLS, v.t) || (v.t === 'open' && k !== 'back')) w.t = v.t; w.c = hexc(v.c, w.c); w.k = one(v.k, COVERS, w.k); w.kc = hexc(v.kc, w.kc); } return d; };
 const one = (v, set, d) => (Object.hasOwn(set, v) ? v : d);
 
 /** one desk, with every value checked */
@@ -31,7 +34,7 @@ function cleanDesk(D) {
 export function sanitize(raw) {
   const s = empty(), M = raw?.room || {}; s.desk = cleanDesk(raw?.desk);
   s.desks = (Array.isArray(raw?.desks) ? raw.desks : []).slice(0, MAX_DESKS - 1).map(cleanDesk); s.shape = raw?.shape === 'free' ? 'free' : one(raw?.shape, ARRANGE, 'side');
-  s.room = { light: num(M.light, 0, 1, s.room.light), wall: hexc(M.wall, s.room.wall), floor: one(M.floor, FLOORS, s.room.floor), box: boxOf(M.box) };
+  s.room = { light: num(M.light, 0, 1, s.room.light), walls: wallsOf(M.walls, M.wall), floor: one(M.floor, FLOORS, s.room.floor), box: boxOf(M.box) };
   s.tempo = { bpm: Math.round(num(raw?.tempo?.bpm, ...BPM, 120)), on: raw?.tempo?.on !== false };
   for (const k in s.view) s.view[k] = raw?.view?.[k] !== false;
   const ids = new Set();

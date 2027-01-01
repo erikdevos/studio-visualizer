@@ -43,7 +43,7 @@ addEventListener('hashchange', fromLink);
 stage.start((now) => { studio.wires.tick(now); if (stage.dirty > 0) studio.glow.place(); const on = clock.tick(now); ui.beat(on ? clock.pos : -1); return on && studio.state.view.lit; });
 if (import.meta.env.DEV) window.app = { stage, studio, store, history, clock };
 
-const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room' };
+const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 'contact' };
 addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]), select, textarea')) return;
   const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), it = studio.item(studio.sel), step = e.shiftKey ? 0.05 : 0.01, turn = Math.PI / 12, range = e.target.matches('input[type=range]'), nav = !cmd && !e.altKey;

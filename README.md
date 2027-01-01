@@ -8,6 +8,7 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 - 140 synths, drum machines, sequencers, mixers and pedals, all drawn in code; about half are detailed models based on product photos, the rest are simpler (see `MODELS.md`)
 - Stands, racks made for one series, and upright 19-inch racks (slim, desktop and floor-standing)
 - Cables that find their own way around the gear, and patch cables on semi-modular synths
+- Up to four walls in plaster, brick, concrete or wood slats, with curtains, foam, fabric panels or diffusers, and one-click moods
 - Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
 - One tempo for the whole desk: steps and LEDs run along
 - Saves in the browser, or as a link that holds the whole setup
@@ -33,8 +34,10 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).
 - `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
 - `src/scene/clock.js`: one tempo for the whole desk; running lights, beat blinks and level meters are patterns in a shader. In a panel description, give a light its pattern with `chase`, `beat`, `lfo`, `meter` or `steady` (from `kit.js`). `ScenePass` in `stage.js` keeps the drawn scene, so while the clock runs only the lights are redrawn.
-- Display switches (`state.view`, `setView()` in `studio.js`): `cables` hides the cables without changing them, `patch` hides the patch cables on semi-modular synths, `lit` turns off everything that glows on gear, `tags` hides the name tags and `room` the walls and floor. A material joins in through `follow()` in `clock.js`.
+- Display switches (`state.view`, `setView()` in `studio.js`): `cables` hides the cables without changing them, `patch` hides the patch cables on semi-modular synths, `lit` turns off everything that glows on gear, `tags` hides the name tags `room` the walls and floor and `contact` the contact shadows. A material joins in through `follow()` in `clock.js`.
 - `src/models/props.js`: stands, racks made for one series (Volca, Behringer Mini, Behringer desktop, Eurorack format) with spacers, upright 19-inch racks, speakers, lamps, extras. Each stand says which gear it holds (`holds`, `take`); `standsFor()` and `putIn()` in `studio.js` use that for the choices in a device's panel. Gear with `mount: true` (the 2600) has its own rack plate.
+- `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
+- `src/scene/contact.js`: contact shadows where things meet, worked out from the depth of the picture (`state.view.contact`).
 - `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
 - `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
 - `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
