@@ -1,28 +1,168 @@
 # Studio Planner
 
-Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.js and Vite.
+Plan a synth studio on a virtual desk, in 3D, in the browser. Pick your desks, put your gear on them, see which cables and sockets you need, and walk around in the result before you move a single table.
 
 **Demo: https://erikdevos.github.io/studio-visualizer/**
 
-- Up to six desks, side by side, facing each other, in a U or in a square
-- 146 synths, drum machines, sequencers, mixers and pedals, all drawn in code; about half are detailed models based on product photos, the rest are simpler (see `MODELS.md`)
-- Stands, racks made for one series, and upright 19-inch racks (slim, desktop and floor-standing). Stands snap to the width of their gear, a rack shows what still fits in it, and devices swap places when you drop one on another
-- A setup check that counts the power sockets, mixer channels and MIDI outputs you need, and warns when you run short
-- Cables that find their own way around the gear, and patch cables on semi-modular synths
-- Up to four walls in plaster, brick, concrete or wood slats, with curtains, foam, fabric panels or diffusers, and one-click moods
-- A room that fits your desks, has the size you set (2 to 12 metres), or is an open space without walls; ceiling from 2.1 to 5 metres, or none
-- Outer space: the desk floats between a planet, drifting rocks and stars, with three skies, and you can float around it. Or a dark version next to a black hole
-- Hide the sidebar with the arrow on its edge (or H) to see more of the studio
-- Device viewer: look at anything in the list on its own, from all sides and in every version, with its specs, before you place it (the cube in the list, or V for what is selected)
-- Gear list as compact rows or cards, with filters for kind, brand and series behind one button
-- Photo mode (key I): pictures up to 4K with a choice of lens, background blur and a turntable video
-- A slim bar for the selected item, with its stands and settings one click away
-- Select several items (Shift + click, or Cmd/Ctrl + drag a box) to move, turn, copy or remove them together
-- Power outlets where yours are, with the length of cable each one needs
-- Walk through your studio at eye height (press G)
-- Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
-- One tempo for the whole desk: steps and LEDs run along
-- Saves in the browser, or as a link that holds the whole setup
+No account needed. Your setup stays in your own browser. Built with Three.js and Vite.
+
+## Contents
+
+**Using the app:** [Getting started](#getting-started) · [Desks](#desks) · [Gear](#gear) · [Device viewer](#device-viewer) · [Stands and racks](#stands-and-racks) · [Arranging your gear](#arranging-your-gear) · [Cables and power](#cables-and-power) · [Setup check](#setup-check) · [Lamps, speakers and extras](#lamps-speakers-and-extras) · [Room and light](#room-and-light) · [Tempo and lights](#tempo-and-lights) · [Looking around](#looking-around) · [Photo mode](#photo-mode) · [Saving and sharing](#saving-and-sharing) · [Display settings](#display-settings) · [Keyboard shortcuts](#keyboard-shortcuts)
+
+**About the project:** [Good to know](#good-to-know) · [Development](#development) · [Where things live](#where-things-live)
+
+## Getting started
+
+The sidebar has two halves. **Desk & gear** holds the desk, gear, stands, lamps, sound and cables. **Room & light** holds the mood, size, light, walls and floor.
+
+1. Choose a desk under **Desk**.
+2. Click a device under **Gear** to place it on a free spot, or drag it to where you want it.
+3. Click anything in the studio to select it. A bar at the bottom shows what you can do with it.
+
+Everything can be undone. To begin again, the save icon at the top has "Clear the desk" and "Example setup". The app also works on a phone, with the sidebar at the bottom of the screen.
+
+## Desks
+
+- **Four layouts:** small, wide, 2-tier with a shelf, and corner (left or right). Width, depth, height and shelf height are adjustable.
+- **Looks:** tops in oak, walnut, birch, black oak, white or any paint colour. Legs as a steel frame, hairpin, trestle, sit-stand or side panels.
+- **Up to six desks:** side by side, facing each other, back to back, in a U or in a square, or wherever you drag them. Everything on a desk moves along.
+- **Same look for all** gives every desk the colours, legs and height of the one you are working on.
+
+## Gear
+
+There are 146 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
+
+- **Find it:** search by name, brand or series, or filter by kind, brand and series.
+- **My gear:** tap the star on what you own, and the list shows only that.
+- **List or cards:** compact rows, or larger pictures.
+
+All models are drawn in code. Many are detailed and based on product photos, others are still simpler; `MODELS.md` lists the ones to be redrawn.
+
+## Device viewer
+
+Look at anything in the list on its own before you place it. Click the cube icon in the list, or select something in your studio and press V.
+
+- Turn it around and zoom in, or jump to the angle, front, top or back.
+- Switch between versions and colours, and show or hide patch cables on semi-modular synths.
+- Read the specs of a device: sound, polyphony, keys, sequencer, effects, connections, power, year and a rough price, where known.
+- Place it in your studio in the version you picked.
+
+## Stands and racks
+
+- **Stands:** angled, 2-tier and 3-tier stands, a desk riser and a keyboard bridge.
+- **Racks for one series:** Korg Volca, Behringer Mini, Behringer desktop and Eurorack format.
+- **19-inch racks:** slim, desktop and floor-standing.
+
+Select a device to see which stands it fits in, or a stand to see which gear still fits. A stand keeps to the width of its gear, and a rack shows how much room is left.
+
+## Arranging your gear
+
+- **Drag** to move. Things don't overlap: without room, an item goes back to where it was.
+- **Swap** two devices by dropping one on the other.
+- **Turn, duplicate or remove** with the bar at the bottom or the keyboard.
+- **Several at once:** Shift + click, or Cmd/Ctrl + drag a box. Move, turn, copy or remove them together.
+
+## Cables and power
+
+Cables find their own way around the gear and follow when you move something.
+
+- **Automatic:** power runs to a strip under the desk, audio to your mixer, and MIDI from your sequencer or laptop.
+- **By hand:** draw your own MIDI and audio cables. Drag a cable to lay it somewhere else, or click it to recolour or remove it.
+- **Power outlets:** place up to eight outlets on the walls or in the floor, where yours really are. You see how many metres of cable each one needs, and choose which desk uses which outlet.
+- **Patch cables** on semi-modular synths, for show.
+
+## Setup check
+
+Under **Cables**, the app counts what your setup needs and compares it with what you have:
+
+- **Power:** sockets per desk, with a warning when one power strip is plugged into another.
+- **Mixer:** channels for everything that makes sound.
+- **MIDI:** outputs of your sequencer or laptop, and whether you need a thru box.
+
+Fill in your own numbers, such as the sockets on your power strip. It counts sockets, not watts.
+
+## Lamps, speakers and extras
+
+- **Lamps:** a desk lamp, globe lamp, LED tube and floor lamp, each with its own brightness and light colour. Every desk can have an LED strip behind it.
+- **Speakers:** monitors in four sizes, placed as a left and right pair, and a subwoofer. Put them on the desk, on risers or on floor stands.
+- **Extras:** a monitor screen, a laptop and headphones on a stand.
+
+## Room and light
+
+- **Moods:** eight ready-made looks that set the daylight, walls, floor, LED strip and softbox in one click. Your gear stays as it is.
+- **Size:** a room that fits your desks, your own size from 2 to 12 metres, or an open space without walls. The ceiling is 2.1 to 5 metres high, or left out.
+- **Walls:** each of the four walls in plaster, brick, concrete or wood slats, in any colour, with curtains, foam tiles, fabric panels or wood diffusers on them.
+- **Floor:** oak, grey or dark, and five carpets to lay under the desk.
+- **Light:** daylight from night to full sun, and softboxes on the ceiling with adjustable size, height, colour and softness.
+- **Outer space:** the desk floats between a planet, drifting rocks and stars, under one of three skies, or next to a black hole.
+
+## Tempo and lights
+
+One tempo, from 40 to 240 BPM, drives the whole studio: steps, LEDs and level meters run along with the beat. Start and stop it in the top bar or with the space bar.
+
+## Looking around
+
+- **Mouse:** drag an empty spot to turn, drag with the right button to move, scroll to zoom. Double-click a device for a close-up.
+- **Touch:** one finger turns, two fingers move, zoom and twist.
+- **Fixed views:** angle, front, top and seat at the top, and under the desk in the **Cables** tab.
+- **Walk mode (G):** walk through your studio at eye height, or float around in outer space.
+- **Hide the sidebar (H)** to see more of the studio.
+
+The question mark on the right explains all of this in the app, and sets whether two fingers on a trackpad zoom or move.
+
+## Photo mode
+
+Press I or click the camera.
+
+- **Pictures up to 4K** in 16:9, square, portrait or the shape of your screen. What your graphics card or phone can't handle is made smaller.
+- **Three lenses:** wide, normal and close-up.
+- **Background blur:** click what should be sharp.
+- **Lighter or darker** with one slider.
+- **Turntable video:** one turn around the desk in 12 seconds, in browsers that can record video.
+
+## Saving and sharing
+
+- **Automatic:** the app remembers your current setup in this browser.
+- **Save icon:** keep several setups under their own names and open them later. They are in this browser only, so clearing its data removes them.
+- **Share icon:** copy a link that holds the whole setup, or take a picture. The setup is in the part of the link after `#`, which browsers don't send to the server.
+
+## Display settings
+
+The gear icon in the top bar shows or hides cables, patch cables, LEDs and screens, name tags, walls and floor, and contact shadows. **Quality** sets how sharp the studio is drawn: Fast for a slower computer, High for a strong graphics card.
+
+On a phone, this menu also holds the views, daylight and tempo.
+
+## Keyboard shortcuts
+
+| Key | What it does |
+|---|---|
+| Space | Start or stop the lights |
+| Cmd/Ctrl + Z, with Shift | Undo, redo |
+| Cmd/Ctrl + A | Select everything |
+| Cmd/Ctrl + D | Duplicate what is selected |
+| R, Shift + R, or [ and ] | Turn left or right |
+| Arrows, with Shift for bigger steps | Move what is selected |
+| Delete or Backspace | Remove what is selected |
+| V | Look at the selected item on its own |
+| B | Select several items |
+| Arrows, Shift + arrows (nothing selected) | Move or turn the view |
+| + and − | Zoom |
+| F | Fit everything in view |
+| G | Walk mode: W A S D to walk, Shift for faster, C to crouch |
+| I | Photo mode |
+| H | Hide or show the sidebar |
+| C, P, L, T, W, S | Show or hide cables, patch cables, LEDs, name tags, walls and floor, contact shadows |
+| ? | Help |
+| Esc | Close, cancel or deselect |
+
+## Good to know
+
+A hobby project, not connected to any of the brands shown. Product names belong to their owners.
+
+Models are recognisable, not exact. Sizes marked ≈ or "About" in the app are estimates, and specs and prices come from the app's own catalogue. Measure and check before you buy or build anything.
+
+## Development
 
 Needs Node 20.19+ or 22.12+.
 
@@ -34,45 +174,76 @@ npm run build    # static site in dist/
 
 Every push to `main` builds the site and publishes it on GitHub Pages (`.github/workflows/pages.yml`).
 
-## Where things live
-
 - `TODO.md`: features planned for later.
 - `MODELS.md`: checklist of the models that are still rough.
+
+## Where things live
+
+### App and data
+
+- `src/main.js`: starts the app, and handles the keyboard shortcuts.
+- `src/registry.js`: everything you can place, with its size, options and model. `RENAMED` keeps old setups working when an item gets another id.
+- `src/ui/ui.js`, `src/ui/style.css`: the sidebar, top bar, device bar and help. `src/ui/thumbs.js` draws the small pictures in the lists.
+- `src/example.js`: the example setup.
+- `src/studio.js`: placing, dragging, collisions. `snug()` and `squeeze()` keep a stand as wide as its gear needs, `swap()` trades two devices, `fitting()` lists what still fits in a stand, and `space()` gives the room around the desks, against the wall or in the middle (`state.room.spot`).
+- `src/store.js`: saving, undo, share links.
+- `src/team.js`: several items selected at once (`studio.many`): the box, and moving, turning, copying and removing them as one arrangement.
+- `src/data/catalog.json`: device catalogue. A new entry without its own model gets a generated one.
 - `src/data/series.js`: the series a device belongs to, for the headings and filters of the gear list.
+- `src/data/specs.js`: turns a catalogue entry into the specs in the device viewer.
+- `src/data/check.js`, `src/ui/check.js`: the setup check. It counts from the same connections as the cables. What you have is stored with the setup: `sockets` per desk, `ch` per mixer, `outs` per sequencer or laptop.
+- Display switches behind the gear in the top bar (`state.view`, `setView()` in `studio.js`): `cables` hides the cables without changing them, `patch` hides the patch cables on semi-modular synths, `lit` turns off everything that glows on gear, `tags` hides the name tags, `room` the walls and floor, and `contact` the contact shadows. A material joins in through `follow()` in `clock.js`.
+
+### Scene
+
+- `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
+- `src/scene/desk.js`: the desks: layouts, tops and legs.
+- `src/scene/textures.js`: wood and other surfaces, drawn in code.
+- `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor.
+- `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
+- `src/scene/walk.js`: walking through the studio at eye height, with collisions.
+- `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).
+- `src/scene/clock.js`: one tempo for the whole desk; running lights, beat blinks and level meters are patterns in a shader. In a panel description, give a light its pattern with `chase`, `beat`, `lfo`, `meter` or `steady` (from `kit.js`). `ScenePass` in `stage.js` keeps the drawn scene, so while the clock runs only the lights are redrawn.
+- `src/scene/cables.js`: automatic and hand-drawn cables, and how they find their way around the gear. Points placed by dragging a cable are kept per cable in `cables.via`.
+- `src/scene/patch.js`: patch cables on semi-modular synths, for show only. `src/models/patches.js` lists which sockets are connected, by socket label; a synth in that list gets its own "Patch cables" switch.
+- `src/scene/outlets.js`: power outlets on the walls or in the floor (`state.room.outlets`; empty = one that places itself), and the shortest way for a lead around the desks. `desk.plug` is the outlet chosen for a desk, 0 = the nearest. Desks on the same outlet share it through the strip of the closest desk.
+- `src/scene/room.js`: `space()` works out the room from `state.room` (`size`: fit, own, open or space; `w`, `d` and `h` in cm, 0 = as big as the desks need; `x` = desks left or right of the middle; `ceil`) and the desks in it. An open space fades into the backdrop (`fading()` in `stage.js`).
+- `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
+- `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
+- `src/scene/contact.js`: contact shadows where things meet, worked out from the depth of the picture (`state.view.contact`).
+- `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
+- `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
+- `src/scene/photo.js`, `src/ui/photo.js`: photo mode. A picture is the average of 40 to 160 drawings with the camera, sun and lens moved a little; the turntable video is recorded from the screen.
+- `src/scene/viewer.js`, `src/ui/viewer.js`: the device viewer. It has a renderer and a scene of its own and builds its own copy of the model, which is thrown away afterwards. The studio is not drawn while it is open (`stage.asleep`).
+
+### Models
+
+A device gets versions through `colors` + `make`; `opt` inside a version can change the housing or keys too.
+
+- `src/models/kit.js`: the building blocks every device model uses: case, knobs, keys, displays and lights.
+- `src/models/props.js`: stands, racks made for one series (Volca, Behringer Mini, Behringer desktop, Eurorack format) with spacers, upright 19-inch racks, speakers, lamps, extras. Each stand says which gear it holds (`holds`, `take`); `standsFor()` and `putIn()` in `studio.js` use that for the choices in a device's panel. Gear with `mount: true` (the 2600) has its own rack plate.
+- `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
+- `src/models/devices.js`: brings all device models together, and holds the simpler ones with approximate sizes.
+- `src/models/sq64.js`: Korg SQ-64.
+- `src/models/airas.js`: Roland AIRA Compact S-1, J-6 and T-8, which share one case.
+- `src/models/micros.js`: Behringer JT-4000M, JT-4000 and UB-1 Micro.
+- `src/models/controllers.js`: Behringer Swing, MS-1 MKII and BCR32.
+- `src/models/pedals.js`: Zoom MultiStomp and Behringer compact pedals; a housing of its own goes in `opt.solid`, the main panel in `opt.deck` and extra sloping faces in `opt.faces`, and `PEDAL_PORTS()` tells the cables where the sockets are.
+- `src/models/replicas.js`: the Eurorack-format Behringers (Model D, K-2, Pro-800, Pro-1, Neutron, Toro, Wasp Deluxe), drawn from product photos; `plan()` lets you use photo coordinates directly.
+- `src/models/desktops.js`: Behringer Crave, Edge, Grind and Spice, which share one flat case with wooden ends (`opt.block`).
+- `src/models/arturia.js`: KeyStep, KeyStep 37, KeyStep Pro and BeatStep Pro.
+- `src/models/minis.js`: the seven Behringer Minis, which share one housing (`opt.shell` in `kit.js`).
+- `src/models/volcas.js`: the eleven Korg Volcas, which share one case with a sunken touch strip (`opt.tray`).
+- `src/models/freaks.js`: Arturia MicroFreak and MiniFreak in three editions.
+- `src/models/fm1.js`: M-VAVE FM-1 in seven colours.
+- `src/models/korgs.js`: MS-20 mini, MS-20 FS, MS-10, SQ-1 and the Kaoss Pads.
+- `src/models/circuits.js`: Novation Circuit Tracks and Rhythm.
+- `src/models/nts.js`: Korg NTS-1 and mkII.
+- `src/models/logues.js`: Korg monologue and minilogue series.
+- `src/models/drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share.
+- `src/models/b2600.js`: Behringer 2600 in three versions.
 - `src/models/polys.js`: Behringer Poly D, DeepMind 12 and DeepMind 12D.
 - `src/models/mixers.js`: Alesis MultiMix 8 USB and the Behringer XENYX mixers. They share one stepped case; `MIX_PORTS` says where the cables go. The number of channels is `channels` in the catalogue.
 - `src/models/digis.js`: Elektron Digitakt, Digitakt II, Digitone, Digitone II and Syntakt, which share one case.
 - `src/models/grooves.js`: Roland TR-8S and SP-404MKII, and the rubber keys that the Elektrons and Teenage Engineerings use too.
 - `src/models/teenage.js`: Teenage Engineering OP-1 field and PO-33 K.O!.
-- `src/data/specs.js`: turns a catalogue entry into the specs in the device viewer.
-- `src/data/catalog.json`: device catalogue. A new entry without its own model gets a generated one.
-- `src/models/owned.js`: detailed models, real sizes. `devices.js`: the rest, approximate sizes. `sq64.js`: Korg SQ-64. `airas.js`: Roland AIRA Compact S-1, J-6 and T-8, which share one case. `micros.js`: Behringer JT-4000M, JT-4000 and UB-1 Micro. `controllers.js`: Behringer Swing, MS-1 MKII and BCR32. `pedals.js`: Zoom MultiStomp and Behringer compact pedals; a housing of its own goes in `opt.solid`, the main panel in `opt.deck` and extra sloping faces in `opt.faces`, and `PEDAL_PORTS()` tells the cables where the sockets are. `replicas.js`: the Eurorack-format Behringers (Model D, K-2, Pro-800, Pro-1, Neutron, Toro, Wasp Deluxe), drawn from product photos; `plan()` lets you use photo coordinates directly. `desktops.js`: Behringer Crave, Edge, Grind and Spice, which share one flat case with wooden ends (`opt.block`). `arturia.js`: KeyStep, KeyStep 37, KeyStep Pro and BeatStep Pro. `minis.js`: the seven Behringer Minis, which share one housing (`opt.shell` in `kit.js`). `volcas.js`: the eleven Korg Volcas, which share one case with a sunken touch strip (`opt.tray`). `freaks.js`: Arturia MicroFreak and MiniFreak in three editions. `fm1.js`: M-VAVE FM-1 in seven colours. `korgs.js`: MS-20 mini, MS-20 FS, MS-10, SQ-1 and the Kaoss Pads. `circuits.js`: Novation Circuit Tracks and Rhythm. `nts.js`: Korg NTS-1 and mkII. `logues.js`: Korg monologue and minilogue series. `drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share. `b2600.js`: Behringer 2600 in three versions. A device gets versions through `colors` + `make`; `opt` inside a version can change the housing or keys too.
-- `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor.
-- `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).
-- `src/scene/outlets.js`: power outlets on the walls or in the floor (`state.room.outlets`; empty = one that places itself), and the shortest way for a lead around the desks. `desk.plug` is the outlet chosen for a desk, 0 = the nearest. Desks on the same outlet share it through the strip of the closest desk.
-- `src/scene/photo.js`, `src/ui/photo.js`: photo mode. A picture is the average of 40 to 160 drawings with the camera, sun and lens moved a little; the turntable video is recorded from the screen.
-- `src/scene/viewer.js`, `src/ui/viewer.js`: the device viewer. It has a renderer and a scene of its own and builds its own copy of the model, which is thrown away afterwards. The studio is not drawn while it is open (`stage.asleep`).
-- `src/scene/walk.js`: walking through the studio at eye height, with collisions.
-- `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
-- `src/scene/clock.js`: one tempo for the whole desk; running lights, beat blinks and level meters are patterns in a shader. In a panel description, give a light its pattern with `chase`, `beat`, `lfo`, `meter` or `steady` (from `kit.js`). `ScenePass` in `stage.js` keeps the drawn scene, so while the clock runs only the lights are redrawn.
-- Display switches behind the gear in the top bar (`state.view`, `setView()` in `studio.js`): `cables` hides the cables without changing them, `patch` hides the patch cables on semi-modular synths, `lit` turns off everything that glows on gear, `tags` hides the name tags `room` the walls and floor and `contact` the contact shadows. A material joins in through `follow()` in `clock.js`.
-- `src/models/props.js`: stands, racks made for one series (Volca, Behringer Mini, Behringer desktop, Eurorack format) with spacers, upright 19-inch racks, speakers, lamps, extras. Each stand says which gear it holds (`holds`, `take`); `standsFor()` and `putIn()` in `studio.js` use that for the choices in a device's panel. Gear with `mount: true` (the 2600) has its own rack plate.
-- `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
-- `src/scene/room.js`: `space()` works out the room from `state.room` (`size`: fit, own or open; `w`, `d` and `h` in cm, 0 = as big as the desks need; `x` = desks left or right of the middle; `ceil`) and the desks in it. An open space fades into the backdrop (`fading()` in `stage.js`).
-- `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
-- `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
-- `src/scene/contact.js`: contact shadows where things meet, worked out from the depth of the picture (`state.view.contact`).
-- `src/team.js`: several items selected at once (`studio.many`): the box, and moving, turning, copying and removing them as one arrangement.
-- `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
-- `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
-- `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
-- `src/scene/cables.js`: automatic and hand-drawn cables, and how they find their way around the gear. Points placed by dragging a cable are kept per cable in `cables.via`.
-- `src/data/check.js`, `src/ui/check.js`: the setup check. It counts from the same connections as the cables. What you have is stored with the setup: `sockets` per desk, `ch` per mixer, `outs` per sequencer or laptop.
-- `src/scene/patch.js`: patch cables on semi-modular synths, for show only. `src/models/patches.js` lists which sockets are connected, by socket label; a synth in that list gets its own "Patch cables" switch.
-- `src/studio.js`: placing, dragging, collisions. `snug()` and `squeeze()` keep a stand as wide as its gear needs, `swap()` trades two devices, `fitting()` lists what still fits in a stand, and `space()` gives the room around the desks, against the wall or in the middle (`state.room.spot`). `src/store.js`: saving, undo, share links.
-
-Setups are saved in the browser's local storage. A share link holds the whole setup in the part after `#`, which browsers don't send to the server.
-
-## Good to know
-
-A hobby project, not connected to any of the brands shown. Product names belong to their owners. Models are recognisable, not exact, and sizes marked ≈ in the app are estimates: measure before you buy or build anything.
