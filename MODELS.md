@@ -15,7 +15,7 @@ A step is done when the front, the controls, the size, the back sockets and the 
 ## Behringer and Korg
 
 - [x] 5. Behringer Swing, MS-1 MKII, BCR32
-- [ ] 6. Behringer Poly D, DeepMind 12, DeepMind 12D
+- [x] 6. Behringer Poly D, DeepMind 12, DeepMind 12D
 - [ ] 7. Korg NTS-3, monotron, monotron DELAY, monotron DUO, monotribe
 - [ ] 8. Korg drumlogue, prologue-16
 - [ ] 9. Korg opsix, wavestate, modwave

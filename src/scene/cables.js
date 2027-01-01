@@ -20,6 +20,7 @@ const keyOf = (k, a, b) => `${k}:${a}:${b}`;
 const info = (it) => REG.get(it.t).info || {};
 /** sockets on the back, as a part of the width from the middle, seen from the front */
 const SMALL = { power: -0.456, audio: -0.156, midi: -0.3 }, BACK = { 'behringer-td-3': SMALL, 'behringer-td-3-mo': SMALL, 'behringer-rd-6': { ...SMALL, audio: -0.083 }, 'korg-sq-64': { power: -0.377, audio: 0, midi: -0.227 }, 'behringer-rd-9': { power: 0.413, audio: 0.318, midi: 0.173 }, 'behringer-rd-8': { power: 0.415, audio: 0.36, midi: 0.2 }, 'behringer-rd-8-mkii': { power: 0.415, audio: 0.36, midi: 0.2 },
+  'behringer-poly-d': { power: 0.443, audio: -0.216, midi: 0.334 }, 'behringer-deepmind-12': { power: 0.386, audio: -0.232, midi: -0.3625 }, 'behringer-deepmind-12d': { power: 0.305, audio: -0.03, midi: -0.263 },
   'behringer-swing': { power: 0.434, audio: 0, midi: 0.119 }, 'behringer-ms-1-mkii': { power: 0.402, audio: 0.3625, midi: -0.017 }, 'behringer-bcr32': { power: 0.307, audio: 0, midi: 0.12 } };
 /** synths with their MIDI input on the panel, in % of the width and depth */
 const PANEL_MIDI = { 'behringer-pro-800': [87.9, 16.3], 'behringer-pro-1': [94.6, 30.4], 'behringer-neutron': [71.2, 15.8], 'behringer-toro': [6.4, 15.1], 'behringer-wasp-deluxe': [10.5, 14.4], 'korg-sq-1': [45.9, 14.7] };

@@ -1,3 +1,4 @@
+import { seriesOf } from '../data/series.js';
 import { where } from '../scene/highlight.js';
 import { REG, MINE, devices, props } from '../registry.js';
 import { LAYOUTS, TOPS, LEGS } from '../scene/desk.js';
@@ -26,7 +27,7 @@ const dot = (c) => { const [a, b] = c.sw || [c.body, c.body]; return h('span', {
 
 export function mountUI(studio, history, actions, clock) {
   const S = () => studio.state, D = () => studio.desk.plan, body = h('div', { className: 'body', role: 'tabpanel', id: 'panel' }), count = h('span');
-  let tab = 'gear', roomOn = true, q = '', filter = 'mine', mine = new Set(MINE);
+  let tab = 'gear', roomOn = true, q = '', filter = 'mine', brand = '', series = '', mine = new Set(MINE);
   try { const m = JSON.parse(localStorage.getItem('studio-planner.mine')); if (Array.isArray(m)) mine = new Set(m); } catch { /* keep the default list */ }
   const commit = () => studio.commit();
   const liveDesk = () => { studio.rebuildDesk(true); if (studio.crowded) toast(`${studio.crowded} ${studio.crowded > 1 ? 'items don\'t' : 'item doesn\'t'} fit on the desk any more. Go bigger, or remove something.`); else document.querySelector('.toast')?.remove(); };
@@ -108,10 +109,24 @@ export function mountUI(studio, history, actions, clock) {
       return out;
     },
     gear: () => {
-      const list = h('div'), draw = () => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const res = devices.filter((x) => { const c = x.info.category; return (w.length || filter === 'all' || (filter === 'mine' ? mine.has(x.id) : filter === 'other' ? !['synth', 'drum', 'sequencer', 'pedal'].includes(c) : c === filter)) && w.every((t) => { const n = `${x.brand} ${x.name} ${x.info.type} ${x.info.family || ''}`.toLowerCase(); return n.includes(t) || n.replace(/[^a-z0-9]/g, '').includes(t.replace(/[^a-z0-9]/g, '') || t); }); }); list.replaceChildren(res.length ? cards(res) : h('p', { className: 'hint' }, w.length ? `Nothing matches “${q}”. Try a brand or part of the name.` : 'Tap the star on a device to add it to your collection.')); };
+      const list = h('div'), words = () => q.toLowerCase().split(/\s+/).filter(Boolean), flat = (t) => t.replace(/[^a-z0-9]/g, '');
+      const ofType = (x) => { const c = x.info.category; return filter === 'all' || (filter === 'mine' ? mine.has(x.id) : filter === 'other' ? !['synth', 'drum', 'sequencer', 'pedal'].includes(c) : c === filter); };
+      const found = (x, w) => { const n = `${x.brand} ${x.name} ${x.info.type} ${x.info.family || ''} ${seriesOf(x.info)}`.toLowerCase(); return w.every((t) => n.includes(t) || flat(n).includes(flat(t) || t)); };
+      const menu = (label, all, set) => h('select', { className: 'pickone', 'aria-label': label, 'data-all': all, onchange: (e) => { set(e.target.value); draw(); body.scrollTop = 0; } });
+      const mBrand = menu('Brand', 'All brands', (v) => { brand = v; series = ''; }), mSeries = menu('Series', 'All series', (v) => { series = v; });
+      const fill = (m, cur, pool, key) => { const n = new Map(); for (const x of pool) n.set(key(x), (n.get(key(x)) || 0) + 1); m.replaceChildren(h('option', { value: '' }, m.dataset.all), ...[...n].sort((a, b) => a[0].localeCompare(b[0])).map(([k, c]) => h('option', { value: k }, `${k} (${c})`))); m.value = cur; m.classList.toggle('on', !!cur); };
+      const draw = () => {
+        const w = words(), ser = (x) => seriesOf(x.info), pool = devices.filter((x) => (w.length || ofType(x)) && found(x, w)); // a search looks through everything
+        if (brand && !pool.some((x) => x.brand === brand)) brand = series = '';
+        const own = pool.filter((x) => !brand || x.brand === brand); if (series && !own.some((x) => ser(x) === series)) series = '';
+        fill(mBrand, brand, pool, (x) => x.brand); fill(mSeries, series, own, ser);
+        const res = own.filter((x) => !series || ser(x) === series), groups = new Map(); for (const x of res) groups.set(ser(x), [...(groups.get(ser(x)) || []), x]);
+        const order = [...groups].sort(([a, x], [b, y]) => x[0].brand.localeCompare(y[0].brand) || a.startsWith('Other') - b.startsWith('Other') || a.localeCompare(b));
+        list.replaceChildren(...(res.length ? order.flatMap(([n, l]) => [h('h2', { className: 'series' }, n, h('span', {}, String(l.length))), cards(l)]) : [h('p', { className: 'hint' }, w.length ? `Nothing matches “${q}”. Try a brand or part of the name.` : 'Tap the star on a device to add it to your collection.')]));
+      };
       const chips = h('div', { className: 'chips' }), dc = () => chips.replaceChildren(...FILTERS.map(([k, l]) => h('button', { type: 'button', className: 'opt', 'aria-pressed': String(k === filter && !q), onclick: () => { filter = k; q = ''; inp.value = ''; dc(); draw(); body.scrollTop = 0; } }, l)));
       const inp = h('input', { className: 'find', type: 'search', placeholder: `Search ${devices.length} devices`, value: q, 'aria-label': 'Search devices', oninput: (e) => { q = e.target.value; dc(); draw(); } });
-      dc(); draw(); return [inp, chips, ...onDesk(), list];
+      dc(); draw(); return [inp, chips, h('div', { className: 'menus' }, mBrand, mSeries), ...onDesk(), list];
     },
     stands: () => [h('p', { className: 'hint' }, 'Put a stand on the desk, then drop gear on its shelves. With an upright rack selected, the gear you click is mounted in it.'), ...onDesk(), cards(props('stand'))],
     lights: () => {
