@@ -59,6 +59,7 @@ addEventListener('keydown', (e) => {
   else if (nav && (k === '-' || k === '_')) stage.controls.zoomBy(0.22);
   else if (nav && k === 'f' && !e.repeat) actions.fit();
   else if (nav && k === 'g' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug) { e.preventDefault(); studio.walk.start(); }
+  else if (nav && k === 'h' && !e.repeat) ui.tuck();
   else if (nav && k === '?') ui.help(true);
   else if (nav && !range && k.startsWith('arrow') && (!it || studio.link) && !e.target.matches('[role=tab]')) { e.preventDefault(); stage.controls.press(e); }
   else if (k === 'escape') { if (stage.controls.tool) stage.controls.setTool(null); else if (studio.link) studio.connect(null); else if (studio.haul) studio.haulEnd(true); else if (studio.pull) studio.pullEnd(true); else if (studio.tug) studio.tugEnd(true); else if (studio.drag) studio.end(e, true); else studio.select(0); ui.menu(false); ui.help(false); }

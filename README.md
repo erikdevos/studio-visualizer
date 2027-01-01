@@ -11,6 +11,7 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 - Up to four walls in plaster, brick, concrete or wood slats, with curtains, foam, fabric panels or diffusers, and one-click moods
 - A room that fits your desks, has the size you set (2 to 12 metres), or is an open space without walls; ceiling from 2.1 to 5 metres, or none
 - Outer space: the desk floats between a planet, drifting rocks and stars, with three skies, and you can float around it. Or a dark version next to a black hole
+- Hide the sidebar with the arrow on its edge (or H) to see more of the studio
 - Power outlets where yours are, with the length of cable each one needs
 - Walk through your studio at eye height (press G)
 - Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
