@@ -14,7 +14,6 @@ import { NTS } from './nts.js';
 import { LOGUES } from './logues.js';
 import { B2600 } from './b2600.js';
 import { DRUMS } from './drums.js';
-import { OWNED } from './owned.js';
 import { SQ64 } from './sq64.js';
 import { PEDALS } from './pedals.js';
 import { AIRAS } from './airas.js';
@@ -26,7 +25,7 @@ import { DIGIS } from './digis.js';
 import { GROOVES } from './grooves.js';
 import { TEENAGE } from './teenage.js';
 
-export const DEVICES = { ...OWNED, ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE };
+export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE };
 const def = (id, size, opt, draw) => { DEVICES[id] = { size, opt, draw }; };
 
 
