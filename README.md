@@ -176,6 +176,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 
 - `TODO.md`: features planned for later.
 - `MODELS.md`: checklist of the models that are still rough.
+- `.claude/skills/studio-device/`: a skill for Claude Code that adds or redraws a device, from research to gear list. Ask for example "Add the Roland 303 synthesizer". Its helper also works on its own: `node .claude/skills/studio-device/scripts/device.mjs check` tests the whole gear list.
 
 ## Where things live
 
