@@ -9,12 +9,12 @@ A step is done when the front, the controls, the size, the back sockets and the 
 
 - [x] 1. Korg SQ-64
 - [x] 2. Roland AIRA S-1 (second look), J-6, T-8
-- [ ] 3. Behringer JT-4000M Micro (second look), JT-4000 Micro, UB-1 Micro
+- [x] 3. Behringer JT-4000M Micro (second look), JT-4000 Micro, UB-1 Micro
 - [ ] 4. 6-channel mixer with FX: needs its brand and model
 
 ## Behringer and Korg
 
-- [ ] 5. Behringer Swing, MS-1 MKII, BCR32
+- [x] 5. Behringer Swing, MS-1 MKII, BCR32
 - [ ] 6. Behringer Poly D, DeepMind 12, DeepMind 12D
 - [ ] 7. Korg NTS-3, monotron, monotron DELAY, monotron DUO, monotribe
 - [ ] 8. Korg drumlogue, prologue-16

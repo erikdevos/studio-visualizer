@@ -19,7 +19,8 @@ const keyOf = (k, a, b) => `${k}:${a}:${b}`;
 // ------------------------------------------------------------ who connects to what
 const info = (it) => REG.get(it.t).info || {};
 /** sockets on the back, as a part of the width from the middle, seen from the front */
-const SMALL = { power: -0.456, audio: -0.156, midi: -0.3 }, BACK = { 'behringer-td-3': SMALL, 'behringer-td-3-mo': SMALL, 'behringer-rd-6': { ...SMALL, audio: -0.083 }, 'korg-sq-64': { power: -0.377, audio: 0, midi: -0.227 }, 'behringer-rd-9': { power: 0.413, audio: 0.318, midi: 0.173 }, 'behringer-rd-8': { power: 0.415, audio: 0.36, midi: 0.2 }, 'behringer-rd-8-mkii': { power: 0.415, audio: 0.36, midi: 0.2 } };
+const SMALL = { power: -0.456, audio: -0.156, midi: -0.3 }, BACK = { 'behringer-td-3': SMALL, 'behringer-td-3-mo': SMALL, 'behringer-rd-6': { ...SMALL, audio: -0.083 }, 'korg-sq-64': { power: -0.377, audio: 0, midi: -0.227 }, 'behringer-rd-9': { power: 0.413, audio: 0.318, midi: 0.173 }, 'behringer-rd-8': { power: 0.415, audio: 0.36, midi: 0.2 }, 'behringer-rd-8-mkii': { power: 0.415, audio: 0.36, midi: 0.2 },
+  'behringer-swing': { power: 0.434, audio: 0, midi: 0.119 }, 'behringer-ms-1-mkii': { power: 0.402, audio: 0.3625, midi: -0.017 }, 'behringer-bcr32': { power: 0.307, audio: 0, midi: 0.12 } };
 /** synths with their MIDI input on the panel, in % of the width and depth */
 const PANEL_MIDI = { 'behringer-pro-800': [87.9, 16.3], 'behringer-pro-1': [94.6, 30.4], 'behringer-neutron': [71.2, 15.8], 'behringer-toro': [6.4, 15.1], 'behringer-wasp-deluxe': [10.5, 14.4], 'korg-sq-1': [45.9, 14.7] };
 /** a row of sockets on the back, used one after the other: position of the first and the distance between them, in metres */
@@ -30,6 +31,7 @@ const SIGNAL_OUT = { 'korg-ms20-mini': [94.5, 9.9, 64, 108], 'korg-ms20-fs': [94
 /** Behringer Minis: every socket on the flat top; the headphone socket sits further right on the ones with a single sync socket */
 // MIDI in and line/phones out on top of the panel, in % of the case
 const DESK = { 'behringer-crave': [[9.4, 16.9], [87.5, 12.5]], 'behringer-grind': [[9.7, 16.4], [87.3, 12.5]], 'behringer-edge': [[9.3, 16.2], [91.8, 11.8]], 'behringer-spice': [[8.8, 16.9], [92.6, 21.2]] };
+const MICRO = /^behringer-(jt-4000m?|ub-1)-micro$/; // every socket on top, along the back
 const MINI = /^behringer-(pro-vs|jt|phara-o|cz-1|ub-xa|d|aks)-mini$/, MINI_OUT = { 'behringer-pro-vs-mini': 75.4, 'behringer-cz-1-mini': 75.4, 'behringer-aks-mini': 75.4 };
 /** which plug a thing has at the power strip; null when it runs on batteries only */
 export function powerType(it) {
@@ -313,6 +315,7 @@ export class Cables {
       else if (DESK[it.t] && kind === 'power') at = V(-0.42 * w, 0.017, -d / 2);
       else if (it.t === 'behringer-model-d' && kind === 'midi' && n < 3) top(9.6 + i * 5.8, 13.4); // its MIDI sockets sit on the panel
       else if (MINI.test(it.t) && n < 2) { const [u, v] = { power: [10.4, 11], midi: [91.3, 11.9], audio: [MINI_OUT[it.t] || 67.5, 11] }[kind]; at = V((u / 100 - 0.5) * w, mm(reg.h), (v / 100 - 0.5) * d); dir = V(0, 1, 0); }
+      else if (MICRO.test(it.t) && n < 2) { const [u, v] = { power: [12, 10.7], midi: [36.7, 10.7], audio: [87.9, 10.7] }[kind]; at = V((u / 100 - 0.5) * w, mm(reg.h), (v / 100 - 0.5) * d); dir = V(0, 1, 0); }
       else if (SIGNAL_OUT[it.t] && kind === 'audio' && n < 2) { const [u, v, t, k] = SIGNAL_OUT[it.t], y0 = reg.h, y1 = reg.front + 14, z0 = mm(t) - d / 2, z1 = d / 2 - mm(k); at = V((u / 100 - 0.5) * w, mm(y0 + ((y1 - y0) * v) / 100), z0 + ((z1 - z0) * v) / 100); dir = V(0, z1 - z0, mm(y0 - y1)).normalize(); if (dir.y < 0.51) dir.set(0, 0.52, 0.854); }
       else if (BACK[it.t] === AIRA && kind === 'audio' && n < 2) top(80.4, 8.2);
       else if (PANEL_MIDI[it.t] && kind === 'midi' && n < 2) top(...PANEL_MIDI[it.t]);

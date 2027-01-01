@@ -269,7 +269,7 @@ export class Panel {
     } else if (s.shape === 'crown') { // metal ring of wide teeth around a smoked cap (Kaoss Pads)
       this.metal.add(fluteGeo(`w${s.d}`, [[r, 0], [r, h * 0.5, 1], [r * 0.95, h * 0.78, 1], [r * 0.62, h, 1], [0, h]], 14), m, C); this.solid.add(discGeo(r * 0.6, 0.35), up(0, 0, h - 0.1), rgb(s.cap)); this.solid.add(cham(0.8, r * 0.52, 0.25, 0.05), up(0, r * 0.3, h + 0.2), W);
     } else if (s.shape === 'flare') { // rubber knob that widens into a round foot (Circuit)
-      this.solid.add(cached(`z${s.d},${h}`, () => lathe([[r, 0], [r * 0.97, h * 0.13], [r * 0.8, h * 0.27], [r * 0.7, h * 0.44], [r * 0.64, h - 0.7], [r * 0.58, h], [0, h]], 28)), m, C); if (s.mark) this.solid.add(cham(0.95, r * 0.34, 0.25, 0.05), up(0, r * 0.38, h - 0.05), W);
+      this.solid.add(cached(`z${s.d},${h}`, () => lathe([[r, 0], [r * 0.97, h * 0.13], [r * 0.8, h * 0.27], [r * 0.7, h * 0.44], [r * 0.64, h - 0.7], [r * 0.58, h], [0, h]], 28)), m, C); if (s.cap) this.metal.add(discGeo(r * 0.56, 0.35), up(0, 0, h - 0.05), rgb(s.cap)); if (s.mark) this.solid.add(cham(0.95, r * 0.34, 0.25, 0.05), up(0, r * 0.38, h - 0.05), W);
     } else if (s.shape === 'lobe') { // glossy, eight soft lobes, broad brushed top
       this.solid.add(fluteGeo(`l${s.d}`, [[r, 0], [r, h * 0.2, 1], [r * 0.93, h * 0.34, 1], [r * 0.86, h * 0.9, 1], [r * 0.74, h], [0, h]], 8), m, C);
       this.metal.add(discGeo(r * 0.68, 0.5), up(0, 0, h - 0.1), rgb(s.cap || '#d9dcde')); this.solid.add(discGeo(0.55, 0.3), up(0, r * 0.92, h * 0.3), W);
@@ -498,7 +498,7 @@ export function buildDevice({ size: [w, d, hf, hr], opt = {}, draw }, ppmMax = 6
   if (opt.keys) {
     const st = opt.start || 0, [ml, mr] = opt.margin || [8, 8], x0 = -iw / 2 + ml, x1 = iw / 2 - mr, nw = keyCount(opt.keys, st), ww = (x1 - x0) / nw, kl = kd - 5 - (opt.lip || 0);
     const [kc, bc] = opt.keyColors || ['#efede6', '#141415'];
-    for (const [a, b] of [[-iw / 2, x0], [x1, iw / 2]]) if (b - a > 1) solid.add(opt.side ? cham(b - a, kd + 1, lift, 0.7) : cham(b - a - 0.4, kd - 1, lift, 1), upright((a + b) / 2, hf, F - kd / 2 + (opt.side ? -0.5 : 0.5)), rgb(opt.trim || body));
+    for (const [a, b] of [[-iw / 2, x0], [x1, iw / 2]]) if (b - a > 1 && opt.trim !== 0) solid.add(opt.side ? cham(b - a, kd + 1, lift, 0.7) : cham(b - a - 0.4, kd - 1, lift, 1), upright((a + b) / 2, hf, F - kd / 2 + (opt.side ? -0.5 : 0.5)), rgb(opt.trim || body));
     let i = 0;
     for (let k = 0; k < opt.keys; k++) {
       if ([1, 3, 6, 8, 10].includes((st + k) % 12)) solid.add(cham(ww * 0.55, kl * 0.6, 19, 1.4), upright(x0 + ww * i, hf, F - kd + 2 + kl * 0.3), rgb(bc));
@@ -507,7 +507,7 @@ export function buildDevice({ size: [w, d, hf, hr], opt = {}, draw }, ppmMax = 6
   }
   // control panel
   // a sloping face from (ya, za) at the rear to (yb, zb) at the front, pw wide
-  const plane = (ya, za, yb, zb, pw) => { const L = Math.hypot(ya - yb, zb - za), up = [(ya - yb) / L, (za - zb) / L]; return [L, new THREE.Matrix4().set(1, 0, 0, -pw / 2, 0, up[0], -up[1], ya - up[1] * 0.25, 0, up[1], up[0], za + up[0] * 0.25, 0, 0, 0, 1)]; }, dk = (q) => plane(q[0], q[1] - F, q[2], q[3] - F, q[4]);
+  const plane = (ya, za, yb, zb, pw, xo = 0) => { const L = Math.hypot(ya - yb, zb - za), up = [(ya - yb) / L, (za - zb) / L]; return [L, new THREE.Matrix4().set(1, 0, 0, xo - pw / 2, 0, up[0], -up[1], ya - up[1] * 0.25, 0, up[1], up[0], za + up[0] * 0.25, 0, 0, 0, 1)]; }, dk = (q) => plane(q[0], q[1] - F, q[2], q[3] - F, q[4], q[5]);
   const pw = opt.deck ? opt.deck[4] : iw - 2, [L, m] = opt.deck ? dk(opt.deck) : plane(hr, -F + top + (sh ? 1 : 0), hf + lift, F - kd, pw), ppm = opt.ppm && ppmMax >= 6 ? opt.ppm : Math.min(ppmMax, 2048 / pw);
   const P = new Panel(pw, L, ppm, m, { solid, metal, glow, lamps, screens, jacks });
   P.bg(body); draw?.(P);

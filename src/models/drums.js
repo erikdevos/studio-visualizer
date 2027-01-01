@@ -13,7 +13,7 @@ const tech = (p, str, x, y, W, h, c, bold = 0.24) => {
 /** pressed into the front edge: a bit darker than the case */
 const press = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.84 + 3).toString(16).padStart(2, '0')).join('')}`;
 /** the maker's triangle, W wide, middle at x y */
-const logo = (p, x, y, W, c) => {
+export const logo = (p, x, y, W, c) => {
   const g = p.g, H = W * 0.74, q = W * 0.09, P = [[0, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]]; g.save(); g.translate(x, y); g.strokeStyle = g.fillStyle = c; g.lineWidth = W * 0.028; g.beginPath(); g.moveTo(-W / 4, 0); for (let i = 0; i < 3; i++) g.arcTo(...P[i], ...P[(i + 1) % 3], q); g.closePath(); g.stroke();
   g.translate(0, H * 0.1); g.rotate(0.62); g.beginPath(); g.ellipse(0, 0, W * 0.125, W * 0.21, 0, 0, 7); g.ellipse(-W * 0.028, -W * 0.01, W * 0.085, W * 0.185, 0, 0, 7, true); g.fill('evenodd'); g.beginPath(); g.ellipse(-W * 0.085, W * 0.03, W * 0.03, W * 0.11, 0.1, 0, 7); g.fill(); g.restore();
 };
