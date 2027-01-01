@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0), CLICK = 4;
+const MAC = /Mac|iP/.test(navigator.platform);
 const MIN = 0.14; // closest distance to what is under the pointer
 const POLAR = [0.012, Math.PI * 0.62, Math.PI * 0.86]; // straight from above to a little from below, or nearly straight from below where there is no floor
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -68,7 +69,7 @@ export class Navigator {
   /** move the camera so that a point ends up under the pointer again */
   stick(at, x, y) { const ray = this.cast(x, y), n = this.axis(2), h = ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, at), new THREE.Vector3()); if (!h) return null; const d = at.clone().sub(h), was = this.camera.position.clone(); if (d.length() > 3) return null; this.shift(d); this.limit(); this.camera.updateMatrixWorld(); return this.camera.position.clone().sub(was); }
   finish(e) {
-    const g = this.g; if (!g || (e && e.pointerId !== g.id)) return; this.g = null; if (g.kind === 'pan' && this.moved && !this.calm() && performance.now() - g.t < 60) this.slide.copy(g.v).multiplyScalar(0.11).clampLength(0, 0.5);
+    const g = this.g; if (!g || (e && e.pointerId !== g.id)) return; this.g = null; if (g.tap && !this.moved && e?.type === 'pointerup') this.onTap?.(e); if (g.kind === 'pan' && this.moved && !this.calm() && performance.now() - g.t < 60) this.slide.copy(g.v).multiplyScalar(0.11).clampLength(0, 0.5);
     this.mode(null); this.dirty = true;
   }
   calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
@@ -99,8 +100,9 @@ export class Navigator {
         if (this.touches.size > 2) { e.stopImmediatePropagation(); return; }
       }
       if (!this.enabled) return; if (this.g) { e.stopImmediatePropagation(); return; }
-      const kind = e.button === 2 ? 'pan' : e.button === 1 ? 'turn' : e.button ? null : e.altKey ? 'turn' : e.shiftKey || e.ctrlKey || e.metaKey ? 'pan' : this.tool;
-      if (kind) { e.preventDefault(); e.stopImmediatePropagation(); document.activeElement?.blur?.(); this.begin(kind, e); }
+      if (!e.button && !e.altKey && !e.shiftKey && (MAC ? e.metaKey : e.ctrlKey) | (this.tool === 'pick') && this.onBox?.(e)) { e.preventDefault(); e.stopImmediatePropagation(); document.activeElement?.blur?.(); return this.onStart(); } // a box around several items
+      const kind = e.button === 2 ? 'pan' : e.button === 1 ? 'turn' : e.button ? null : e.altKey ? 'turn' : e.shiftKey || e.ctrlKey || e.metaKey ? 'pan' : this.tool === 'pick' ? null : this.tool;
+      if (kind) { e.preventDefault(); e.stopImmediatePropagation(); document.activeElement?.blur?.(); this.begin(kind, e); if (this.g && e.shiftKey && !e.button && !e.altKey) this.g.tap = true; }
     }, opt);
     addEventListener('pointermove', (e) => { const t = this.touches.get(e.pointerId); if (t) { t.x = e.clientX; t.y = e.clientY; if (this.two && this.touches.size === 2) return this.pinch(); } this.drag(e); });
     const up = (e) => { if (this.touches.delete(e.pointerId) && this.two) { if (this.touches.size < 2) { this.two = null; this.mode(null); } return; } this.finish(e); };

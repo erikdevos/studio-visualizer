@@ -9,6 +9,7 @@ import { patchFor } from './scene/patch.js';
 import { Highlight, TINT } from './scene/highlight.js';
 import * as plan from './scene/plan.js';
 import { MAX_OUTLETS, aim, limits } from './scene/outlets.js';
+import { Team } from './team.js';
 import { Walk } from './scene/walk.js';
 import { space } from './scene/room.js';
 import { LAYOUTS } from './scene/desk.js';
@@ -30,7 +31,7 @@ const madeFor = (stand, t) => !!stand && !!REG.get(stand.t).fits?.(t, stand.o);
 
 export class Studio {
   constructor(stage) {
-    this.stage = stage; this.objs = new Map(); this.sel = 0; this.on = {};
+    this.stage = stage; this.objs = new Map(); this.sel = 0; this.many = []; /* two or more selected together, see team.js */ this.team = new Team(this); this.on = {};
     this.ray = new THREE.Raycaster(); this.drag = null;
     this.desks = []; this.at = 0; /* the desk being worked on */ this.deskRoot = new THREE.Group(); stage.scene.add(this.deskRoot); this.ring = new THREE.Group(); this.deskMode = false; this.haul = null;
     this.floor = { anchor: new THREE.Group(), rects: [[-3.2, 3.2, -1, 2.4]], id: -1 }; stage.scene.add(this.floor.anchor); stage.footing = () => (this.desk ? this.footing() : []);
@@ -46,7 +47,7 @@ export class Studio {
   get plans() { return [this.state.desk, ...this.state.desks]; }
 
   // ------------------------------------------------------------ state <-> scene
-  load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.sock = 0; this.tug = null; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
+  load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.many = []; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.sock = 0; this.tug = null; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
   /** what is drawn: cables, and the lights and screens of the gear */
   showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); this.stage.controls.free = this.stage.adrift; this.stage.controls.dirty = true; LIT.value = +v.lit; this.stage.touch(); }
   /** what casts the soft shadow when the room is hidden: [x, z, width, depth, turn, blur, strength] */
@@ -402,7 +403,7 @@ export class Studio {
       const P = sf.own, low = this.surface(0, P.s)?.low; if (low) { const [pw, pd] = this.dims(P), Q = this.corners(P.x, P.z, P.r, pw, pd), top = this.topOn(sf, it); for (const l of low) if (top > l[4] && this.overlap(Q, lowQuad(l))) return true; }
     }
     for (const o of this.state.items) {
-      if (o.i === it.i || isRug(o) || this.surface(o.p, o.s) !== sf) continue;
+      if (o.i === it.i || isRug(o) || this.surface(o.p, o.s) !== sf || (this.mates?.has(o.i) && this.mates.get(o.i) === this.mates.get(it.i))) continue;
       const [ow, od, oh] = this.foot(o, sf), oc = REG.get(o.t).clear?.(o.o) / 1000 || 0; if ((oc && h < oc) || (my && oh < my)) continue;
       if (this.overlap(C, this.corners(o.x, o.z, o.r, ow, od))) return true;
     } return false;
@@ -470,12 +471,12 @@ export class Studio {
   setOpt(k, v, i = this.sel) { const it = this.item(i); it.o[k] = v; this.refresh(it); if (!it.p) { this.settle(it); this.place(it); } this.showFrame(); }
   mark() { this.base = new Map(this.state.items.map((x) => [x.i, [x.x, x.z, x.p, x.s]])); }
   commit() { this.mark(); this.emit('change'); }
-  select(i) { if (this.sock) { this.sock = 0; this.wires.mark(); if (!i && !this.sel) this.emit('select', null); } if (this.wire) this.pickWire('', !i); if (i) this.setAt(this.deskOf(this.item(i))); if (this.sel === i) return this.showFrame(); this.sel = i; this.showFrame(); this.emit('select', i ? this.item(i) : null); }
+  select(i) { const had = this.many.length; this.many = []; if (this.sock) { this.sock = 0; this.wires.mark(); if (!i && !this.sel) this.emit('select', null); } if (this.wire) this.pickWire('', !i); if (i) this.setAt(this.deskOf(this.item(i))); if (this.sel === i && !had) return this.showFrame(); this.sel = i; this.showFrame(); this.emit('select', i ? this.item(i) : null); }
   // ------------------------------------------------------------ cables
   /** drop what was changed by hand on the cables of a removed item */
   forget(i) { const c = this.state.cables, hit = (k) => k.split(':').slice(1).includes(String(i)); c.add = c.add.filter(([, a, b]) => a !== i && b !== i); c.cut = c.cut.filter((k) => !hit(k)); for (const o of [c.tint, c.via]) for (const k of Object.keys(o)) if (hit(k)) delete o[k]; }
   wireOf(key) { return this.wires.list.find((l) => l.key === key); }
-  pickWire(key, tell = true) { if (this.wire === key) return; if (key) { this.sock = 0; this.sel = 0; this.showFrame(); } this.wire = this.wires.sel = key; this.wires.mark(); if (tell) this.emit('wire', key ? this.wireOf(key) : null); this.stage.touch(); }
+  pickWire(key, tell = true) { if (this.wire === key) return; if (key) { this.sock = 0; this.sel = 0; this.many = []; this.showFrame(); } this.wire = this.wires.sel = key; this.wires.mark(); if (tell) this.emit('wire', key ? this.wireOf(key) : null); this.stage.touch(); }
   removeWire(key = this.wire) { const l = this.wireOf(key), c = this.state.cables; if (!l) return; if (l.hand) c.add = c.add.filter(([k, a, b]) => `${k}:${a}:${b}` !== key); else c.cut.push(key); delete c.tint[key]; delete c.via[key]; this.pickWire(''); this.wires.mark(); this.commit(); }
   /** dragging a cable: the place where it was grabbed gets a fixed point on the desk that follows the pointer */
   pullStart(key, e) { const l = this.wireOf(key); this.pull = { key, x0: e.clientX, y0: e.clientY, p: this.wires.hit.clone(), l, was: JSON.stringify(this.state.cables.via[key] || null), n: -1 }; this.stage.controls.enabled = false; }
@@ -541,7 +542,7 @@ export class Studio {
   focus(i = this.sel) { const it = this.item(i); if (!it) return; const g = this.objs.get(i).group, [w, d, h] = this.dims(it), c = g.localToWorld(new THREE.Vector3(0, h / 2, 0)), q = g.getWorldQuaternion(new THREE.Quaternion()), up = REG.get(it.t).upright, k = Math.max(w, d * 1.6, h) * (up ? 1.8 : 1.45) + 0.1, rack = this.surface(it.p, it.s).rack, v = new THREE.Vector3(...(up ? [0, 0.25, 1] : [0, 0.95, 0.8])).normalize().multiplyScalar(k).applyQuaternion(q); if (rack) v.set(0, 1, -0.2).normalize().multiplyScalar(k).applyQuaternion(rack.getWorldQuaternion(q)); this.stage.fly(c.clone().add(v).toArray(), c.toArray()); }
 
   showFrame(bad = false, note = '') {
-    const it = this.item(this.sel), f = this.frame; if (!this.state || !this.desk) return; this.glow.set(this.sel, this.drag ? 0 : this.hover, bad, note);
+    const it = this.item(this.sel), f = this.frame; if (!this.state || !this.desk) return; this.glow.set(this.many.length ? this.many : this.sel, this.drag || this.team.tow?.live ? 0 : this.hover, bad, note);
     if (!it || !this.drag?.live) { f.removeFromParent(); this.stage.touch(); return; } // the footprint only matters while moving
     const sf = this.surface(it.p, it.s), [w, d] = this.foot(it, sf), t = 0.0035, W = w + 0.014, D = d + 0.014, m = bad ? this.badMat : this.glow.kind(it) === 'rack' ? this.rackMat : this.okMat;
     sf.anchor.add(f); f.position.set(it.x, sf.rack ? 0.006 : 0.0012, it.z); f.rotation.y = it.r;
@@ -612,17 +613,19 @@ export class Studio {
   bindPointer() {
     const el = this.stage.renderer.domElement, nav = this.stage.controls; let down = null;
     nav.hit = (x, y) => (this.desk ? this.pickPoint(x, y) : null);
-    nav.interrupt = (e) => { down = null; if (this.haul) this.haulEnd(true); else if (this.pull) this.pullEnd(true); else if (this.tug) this.tugEnd(true); else if (this.drag) this.end(e, true); nav.enabled = true; }; // a second finger takes over from dragging
+    nav.interrupt = (e) => { down = null; if (this.team.busy) this.team.end(true); else if (this.haul) this.haulEnd(true); else if (this.pull) this.pullEnd(true); else if (this.tug) this.tugEnd(true); else if (this.drag) this.end(e, true); nav.enabled = true; }; // a second finger takes over from dragging
+    nav.onTap = (e) => { const i = !this.link && this.pickItem(e.clientX, e.clientY); if (i) this.team.toggle(i); }; nav.onBox = (e) => this.team.boxStart(e);
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || this.drag || this.pull || this.haul || this.tug) return; if (this.link) { this.linkStep(e, 'down'); if (nav.enabled) nav.begin('turn', e); return; } const plug = this.socketAt(e.clientX, e.clientY); if (plug) return this.tugStart(plug, e); const i = this.pickItem(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, i };
-      if (i && i !== this.sel && isRug(this.item(i))) { down.rug = i; nav.begin('turn', e); } // a carpet covers a lot of floor: dragging over it turns the view, a click selects it, and then it can be dragged
+      if (e.button !== 0 || this.team.busy || this.drag || this.pull || this.haul || this.tug) return; if (this.link) { this.linkStep(e, 'down'); if (nav.enabled) nav.begin('turn', e); return; } const plug = this.socketAt(e.clientX, e.clientY); if (plug) return this.tugStart(plug, e); const i = this.pickItem(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, i };
+      if (i && this.team.on && this.team.root(i)) this.team.start(e, i);
+      else if (i && i !== this.sel && isRug(this.item(i))) { down.rug = i; nav.begin('turn', e); } // a carpet covers a lot of floor: dragging over it turns the view, a click selects it, and then it can be dragged
       else if (i) { this.select(i); const it = this.item(i); this.drag = { it, x0: e.clientX, y0: e.clientY, from: { p: it.p, s: it.s, x: it.x, z: it.z, r: it.r } }; this.stage.controls.enabled = false; }
       else { const n = this.desks.length > 1 ? this.pickDesk(e.clientX, e.clientY) : -1; if (n >= 0 && this.deskMode) return this.haulStart(n, e); const c = this.pickCable(e.clientX, e.clientY); down.n = c ? -1 : n; if (c) this.pullStart(c, e); else nav.begin('turn', e); }
     }, true);
-    addEventListener('pointermove', (e) => { if (this.link) { if (e.target === el) { this.linkStep(e, 'move'); el.style.cursor = 'crosshair'; } } else if (this.drag) this.move(e); else if (this.haul) this.haulMove(e); else if (this.pull) this.pullMove(e); else if (this.tug) this.tugMove(e); else if (nav.tool) { if (this.hover) { this.hover = 0; this.showFrame(); } } else if (e.target === el && !e.buttons && e.pointerType === 'mouse') { const t = performance.now(); if (t - (this.ht || 0) > 60) { this.ht = t; const plug = this.socketAt(e.clientX, e.clientY), i = plug ? 0 : this.pickItem(e.clientX, e.clientY); if (i !== this.hover) { this.hover = i; this.showFrame(); } el.style.cursor = plug || i || (this.deskMode && this.desks.length > 1 && this.pickDesk(e.clientX, e.clientY) >= 0) || this.pickCable(e.clientX, e.clientY) ? 'grab' : ''; } } });
-    addEventListener('pointerup', (e) => { if (this.link) { if (e.target === el && this.link.a) this.linkStep(e, 'up'); this.stage.controls.enabled = true; down = null; } else if (this.drag) this.end(e); else if (this.haul) this.haulEnd(); else if (this.pull) this.pullEnd(); else if (this.tug) this.tugEnd(); else if (down && (!down.i || down.rug) && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.target === el) { this.select(down.rug || 0); if (down.n >= 0) this.setAt(down.n); } down = null; });
+    addEventListener('pointermove', (e) => { if (this.link) { if (e.target === el) { this.linkStep(e, 'move'); el.style.cursor = 'crosshair'; } } else if (this.team.busy) this.team.move(e); else if (this.drag) this.move(e); else if (this.haul) this.haulMove(e); else if (this.pull) this.pullMove(e); else if (this.tug) this.tugMove(e); else if (nav.tool && nav.tool !== 'pick') { if (this.hover) { this.hover = 0; this.showFrame(); } } else if (e.target === el && !e.buttons && e.pointerType === 'mouse') { const t = performance.now(); if (t - (this.ht || 0) > 60) { this.ht = t; const plug = this.socketAt(e.clientX, e.clientY), i = plug ? 0 : this.pickItem(e.clientX, e.clientY); if (i !== this.hover) { this.hover = i; this.showFrame(); } el.style.cursor = plug || i || (this.deskMode && this.desks.length > 1 && this.pickDesk(e.clientX, e.clientY) >= 0) || this.pickCable(e.clientX, e.clientY) ? 'grab' : ''; } } });
+    addEventListener('pointerup', (e) => { if (this.link) { if (e.target === el && this.link.a) this.linkStep(e, 'up'); this.stage.controls.enabled = true; down = null; } else if (this.team.busy) this.team.end(); else if (this.drag) this.end(e); else if (this.haul) this.haulEnd(); else if (this.pull) this.pullEnd(); else if (this.tug) this.tugEnd(); else if (down && (!down.i || down.rug) && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.target === el) { this.select(down.rug || 0); if (down.n >= 0) this.setAt(down.n); } down = null; });
     el.addEventListener('pointerleave', () => { if (this.hover) { this.hover = 0; this.showFrame(); } });
-    addEventListener('pointercancel', (e) => (this.haul ? this.haulEnd(true) : this.pull ? this.pullEnd(true) : this.tug ? this.tugEnd(true) : this.end(e, true)));
+    addEventListener('pointercancel', (e) => (this.team.busy ? this.team.end(true) : this.haul ? this.haulEnd(true) : this.pull ? this.pullEnd(true) : this.tug ? this.tugEnd(true) : this.end(e, true)));
     el.addEventListener('dblclick', (e) => { const i = this.pickItem(e.clientX, e.clientY); if (i) this.focus(i); else if (!this.link) this.stage.overview(this.bounds()); });
   }
 }

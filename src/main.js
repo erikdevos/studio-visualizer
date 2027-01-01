@@ -23,7 +23,7 @@ const actions = {
   /** the whole room, from a corner above it */
   room() { const { l, r, b, f } = stage.rect; studio.select(0); stage.overview(new Box3(new Vector3(l, 0, b), new Vector3(r, stage.ceiling.position.y * 0.7, f)), [-0.5, 0.85, 1]); },
   /** what is selected fills the view, or else the whole desk */
-  fit: () => (studio.sel ? studio.focus() : stage.overview(studio.bounds())),
+  fit: () => (studio.team.on ? studio.team.focus() : studio.sel ? studio.focus() : stage.overview(studio.bounds())),
   resetCables() { Object.assign(studio.state.cables, { add: [], cut: [], tint: {}, via: {}, auto: true }); studio.wires.mark(); studio.commit(); },
   play() { clock.toggle(); studio.commit(); },
   open, example: () => open(example()),
@@ -50,21 +50,27 @@ const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]), select, textarea')) return;
   if (studio.walk.on) { if (e.key === ' ' && !e.repeat) { e.preventDefault(); actions.play(); } return; }
-  const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), it = studio.item(studio.sel), step = e.shiftKey ? 0.05 : 0.01, turn = Math.PI / 12, range = e.target.matches('input[type=range]'), nav = !cmd && !e.altKey;
+  const team = studio.team, many = team.on, cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), it = studio.item(studio.sel), step = e.shiftKey ? 0.05 : 0.01, turn = Math.PI / 12, range = e.target.matches('input[type=range]'), nav = !cmd && !e.altKey;
   if (k === ' ' && !cmd && !e.repeat && !e.target.matches('button, summary, a')) { e.preventDefault(); actions.play(); }
   else if (VIEW_KEYS[k] && !cmd && !e.altKey && !e.repeat) studio.setView(VIEW_KEYS[k]);
   else if (cmd && k === 'z') { e.preventDefault(); e.shiftKey ? actions.redo() : actions.undo(); }
+  else if (cmd && k === 'a' && !studio.link) { e.preventDefault(); if (!team.busy) team.all(); }
+  else if (cmd && k === 'd' && many) { e.preventDefault(); ui.group.copy(); }
   else if (cmd && k === 'd' && it) { e.preventDefault(); studio.duplicate(); }
   else if (nav && (k === '+' || k === '=')) stage.controls.zoomBy(-0.22);
   else if (nav && (k === '-' || k === '_')) stage.controls.zoomBy(0.22);
   else if (nav && k === 'f' && !e.repeat) actions.fit();
-  else if (nav && k === 'g' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug) { e.preventDefault(); studio.walk.start(); }
+  else if (nav && k === 'g' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); studio.walk.start(); }
+  else if (nav && k === 'b' && !e.repeat && !studio.link) ui.group.tool();
   else if (nav && k === 'h' && !e.repeat) ui.tuck();
   else if (nav && k === '?') ui.help(true);
-  else if (nav && !range && k.startsWith('arrow') && (!it || studio.link) && !e.target.matches('[role=tab]')) { e.preventDefault(); stage.controls.press(e); }
-  else if (k === 'escape') { if (stage.controls.tool) stage.controls.setTool(null); else if (studio.link) studio.connect(null); else if (studio.haul) studio.haulEnd(true); else if (studio.pull) studio.pullEnd(true); else if (studio.tug) studio.tugEnd(true); else if (studio.drag) studio.end(e, true); else studio.select(0); ui.menu(false); ui.help(false); }
+  else if (nav && !range && k.startsWith('arrow') && ((!it && !many) || studio.link) && !e.target.matches('[role=tab]')) { e.preventDefault(); stage.controls.press(e); }
+  else if (k === 'escape') { if (team.busy) team.end(true); else if (stage.controls.tool) stage.controls.setTool(null); else if (studio.link) studio.connect(null); else if (studio.haul) studio.haulEnd(true); else if (studio.pull) studio.pullEnd(true); else if (studio.tug) studio.tugEnd(true); else if (studio.drag) studio.end(e, true); else studio.select(0); ui.menu(false); ui.help(false); }
   else if (studio.outlet() && !cmd && (k === 'delete' || k === 'backspace')) { e.preventDefault(); studio.removeOutlet(); }
   else if (studio.wire && !cmd && (k === 'delete' || k === 'backspace')) { e.preventDefault(); studio.removeWire(); }
+  else if (many && !cmd && !studio.link && (k === 'delete' || k === 'backspace')) { e.preventDefault(); ui.group.remove(); }
+  else if (many && nav && !studio.link && (k === 'r' || k === '[' || k === ']')) ui.group.turn(k === ']' || (k === 'r' && e.shiftKey) ? -1 : 1);
+  else if (many && nav && !studio.link && !range && k.startsWith('arrow')) { e.preventDefault(); team.nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0); }
   else if (!it && nav && studio.deskMode && !studio.haul && (k === 'r' || k === '[' || k === ']')) studio.turnDesk(k === ']' || (k === 'r' && e.shiftKey) ? -turn : turn);
   else if (!it || cmd || studio.link) return;
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); studio.remove(); }

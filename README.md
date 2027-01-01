@@ -12,6 +12,9 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 - A room that fits your desks, has the size you set (2 to 12 metres), or is an open space without walls; ceiling from 2.1 to 5 metres, or none
 - Outer space: the desk floats between a planet, drifting rocks and stars, with three skies, and you can float around it. Or a dark version next to a black hole
 - Hide the sidebar with the arrow on its edge (or H) to see more of the studio
+- Gear list as compact rows or cards, with filters for kind, brand and series behind one button
+- A slim bar for the selected item, with its stands and settings one click away
+- Select several items (Shift + click, or Cmd/Ctrl + drag a box) to move, turn, copy or remove them together
 - Power outlets where yours are, with the length of cable each one needs
 - Walk through your studio at eye height (press G)
 - Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
@@ -49,6 +52,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
 - `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
 - `src/scene/contact.js`: contact shadows where things meet, worked out from the depth of the picture (`state.view.contact`).
+- `src/team.js`: several items selected at once (`studio.many`): the box, and moving, turning, copying and removing them as one arrangement.
 - `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
 - `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
 - `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
