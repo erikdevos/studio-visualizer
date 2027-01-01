@@ -37,6 +37,8 @@ const SIGNAL_OUT = { 'korg-ms20-mini': [94.5, 9.9, 64, 108], 'korg-ms20-fs': [94
 /** Behringer Minis: every socket on the flat top; the headphone socket sits further right on the ones with a single sync socket */
 // MIDI in and line/phones out on top of the panel, in % of the case
 const DESK = { 'behringer-crave': [[9.4, 16.9], [87.5, 12.5]], 'behringer-grind': [[9.7, 16.4], [87.3, 12.5]], 'behringer-edge': [[9.3, 16.2], [91.8, 11.8]], 'behringer-spice': [[8.8, 16.9], [92.6, 21.2]] };
+/** sockets on a ledge behind the panel, pointing up: height in mm, then [% of the width, % of the depth]; step: to the next audio socket */
+const LEDGE = { 'roland-sh-101': { y: 44, power: [65.7, 3.5], audio: [95, 3.5], step: -3.6 } };
 const MICRO = /^behringer-(jt-4000m?|ub-1)-micro$/; // every socket on top, along the back
 const MINI = /^behringer-(pro-vs|jt|phara-o|cz-1|ub-xa|d|aks)-mini$/, MINI_OUT = { 'behringer-pro-vs-mini': 75.4, 'behringer-cz-1-mini': 75.4, 'behringer-aks-mini': 75.4 };
 /** which plug a thing has at the power strip; null when it runs on batteries only */
@@ -368,6 +370,7 @@ export class Cables {
       else if (DESK[it.t] && kind === 'power') at = V(-0.42 * w, 0.017, -d / 2);
       else if (it.t === 'behringer-model-d' && kind === 'midi' && n < 3) top(9.6 + i * 5.8, 13.4); // its MIDI sockets sit on the panel
       else if (MINI.test(it.t) && n < 2) { const [u, v] = { power: [10.4, 11], midi: [91.3, 11.9], audio: [MINI_OUT[it.t] || 67.5, 11] }[kind]; at = V((u / 100 - 0.5) * w, mm(reg.h), (v / 100 - 0.5) * d); dir = V(0, 1, 0); }
+      else if (LEDGE[it.t]?.[kind] && i < 2) { const q = LEDGE[it.t], [u, v] = q[kind]; at = V(((u + i * q.step) / 100 - 0.5) * w, mm(q.y), (v / 100 - 0.5) * d); dir = V(0, 1, 0); }
       else if (MICRO.test(it.t) && n < 2) { const [u, v] = { power: [12, 10.7], midi: [36.7, 10.7], audio: [87.9, 10.7] }[kind]; at = V((u / 100 - 0.5) * w, mm(reg.h), (v / 100 - 0.5) * d); dir = V(0, 1, 0); }
       else if (SIGNAL_OUT[it.t] && kind === 'audio' && n < 2) { const [u, v, t, k] = SIGNAL_OUT[it.t], y0 = reg.h, y1 = reg.front + 14, z0 = mm(t) - d / 2, z1 = d / 2 - mm(k); at = V((u / 100 - 0.5) * w, mm(y0 + ((y1 - y0) * v) / 100), z0 + ((z1 - z0) * v) / 100); dir = V(0, z1 - z0, mm(y0 - y1)).normalize(); if (dir.y < 0.51) dir.set(0, 0.52, 0.854); }
       else if (BACK[it.t] === AIRA && kind === 'audio' && n < 2) top(80.4, 8.2);
