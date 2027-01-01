@@ -8,15 +8,19 @@ import { LIT } from './scene/clock.js';
 import { patchFor } from './scene/patch.js';
 import { Highlight, TINT } from './scene/highlight.js';
 import * as plan from './scene/plan.js';
+import { MAX_OUTLETS, aim, limits } from './scene/outlets.js';
+import { Walk } from './scene/walk.js';
 import { LAYOUTS } from './scene/desk.js';
 
 const { PER } = plan;
 const rd = (v) => Math.round(v * 1e4) / 1e4;
-const SNAP = 0.005;
+const SNAP = 0.005, GAP = 0.003; // steps while dragging; room between devices that are pushed together
 /** a part of a surface with little headroom, as an outline */
 const lowQuad = (l) => l.q || [[l[0], l[2]], [l[1], l[2]], [l[1], l[3]], [l[0], l[3]]];
 const freeTree = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [o.material || []].flat()) m.map?.isCanvasTexture || m.dispose(); if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } });
 
+/** the row a device is in, in an upright rack */
+const rowZ = (k) => Math.round(k.z * 200) / 200;
 /** carpets lie flat on the floor: everything stands on them, and they may overlap */
 const isRug = (it) => REG.get(it.t).cat === 'rug';
 
@@ -32,7 +36,7 @@ export class Studio {
     const fm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.95, toneMapped: false });
     this.okMat = fm(TINT.one); this.rackMat = fm(TINT.rack); this.badMat = fm(TINT.bad);
     this.frame = new THREE.Group(); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.okMat); this.frame.add(m); }
-    this.hover = 0; this.glow = new Highlight(this); this.wires = new Cables(this); this.wire = ''; this.link = null; this.trial = new Set(); // stands added from a device's own panel
+    this.hover = 0; this.glow = new Highlight(this); this.wires = new Cables(this); this.wire = ''; this.sock = 0; /* the power outlet being worked on; -1 = the automatic one */ this.tug = null; this.walk = new Walk(this); this.link = null; this.trial = new Set(); // stands added from a device's own panel
     this.bindPointer();
   }
   emit(n, ...a) { this.on[n]?.(...a); }
@@ -41,7 +45,7 @@ export class Studio {
   get plans() { return [this.state.desk, ...this.state.desks]; }
 
   // ------------------------------------------------------------ state <-> scene
-  load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
+  load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.sock = 0; this.tug = null; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
   /** what is drawn: cables, and the lights and screens of the gear */
   showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); LIT.value = +v.lit; this.stage.touch(); }
   /** what casts the soft shadow when the room is hidden: [x, z, width, depth, turn, blur, strength] */
@@ -73,6 +77,9 @@ export class Studio {
   /** the desk to work on: new gear lands here and the Desk panel shows its settings */
   setAt(n) { if (n < 0 || n === this.at || !this.desks[n]) return; this.at = n; this.showDesk(); this.emit('desk'); }
 
+  /** the line the back wall stands behind: close to the desks, or well away from them when they stand in the middle of the room */
+  backLine() { const P = this.plans, w = plan.wallLine(P); return this.state.room.spot === 'center' ? Math.min(w, plan.extent(P).z0 - plan.AROUND) : w; }
+
   rebuildDesk(settle = true) {
     const S = this.state, P = this.plans, old = this.desks; this.frame.removeFromParent(); for (const o of this.objs.values()) o.group.removeFromParent(); this.crowded = 0;
     if (P.length === 1) { Object.assign(P[0], { x: 0, z: 0, r: 0 }); this.at = 0; } else if (S.shape === 'free') P.forEach((_, n) => n && plan.separate(P, n)); else plan.arrange(S.shape, P);
@@ -95,7 +102,7 @@ export class Studio {
   stand(d) { const { x, z, r } = d.plan; d.group.position.set(x, 0, z); d.group.rotation.y = r; d.group.updateMatrixWorld(true); d.mat = d.group.matrixWorld.clone(); d.inv = d.mat.clone().invert(); }
   /** the floor around the desks, and what stands in the way there */
   around() {
-    const P = this.plans, e = plan.extent(P), zb = plan.wallLine(P); this.floor.rects = [[Math.min(-2.6, e.x0 - 1.7), Math.max(2.6, e.x1 + 1.7), zb - 0.05, Math.max(zb + 3, e.z1 + 1.6)]];
+    const P = this.plans, e = plan.extent(P), zb = this.backLine(); this.floor.rects = [[Math.min(-2.6, e.x0 - 1.7), Math.max(2.6, e.x1 + 1.7), zb - 0.05, Math.max(zb + 3, e.z1 + 1.6)]];
     this.floor.low = this.desks.flatMap((d) => plan.quads(d.plan).map((q) => Object.assign([], { q, 4: d.H - 0.035 })));
   }
   addStrip(d, k, lights) {
@@ -105,8 +112,8 @@ export class Studio {
     const n = lights || (d.W > 1.5 ? 3 : 2), k3 = lights ? 1.4 : 1; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(k.stripColor, 0.5 * k3 * k.stripPower, 2.4, 1.3); l.position.set((-0.5 + (i + 0.5) / n) * w, y + 0.012, z - 0.055); d.group.add(l); }
   }
   setRoom() {
-    const P = this.plans, e = plan.extent(P), zb = plan.wallLine(P), C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.setRoom(this.state.room); this.stage.fit(zb, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
-    C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9); this.showDesk();
+    const P = this.plans, e = plan.extent(P), zb = this.backLine(), C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.setRoom(this.state.room); this.stage.fit(zb, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
+    if (this.state.room.outlets.length) this.wires.mark(); C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9); this.showDesk();
   }
   // ------------------------------------------------------------ several desks
   /** line around the top of the desk being worked on, while the Desk panel is open */
@@ -119,7 +126,7 @@ export class Studio {
   }
   setDeskMode(on) { if (this.deskMode === on) return; this.deskMode = on; this.showDesk(); }
   /** a new desk with the looks of the one being worked on */
-  copyDesk() { const c = structuredClone(this.desk.plan); if (c.layout === 'corner') Object.assign(c, { layout: 'wide', w: LAYOUTS.wide.w, d: Math.max(c.d, LAYOUTS.wide.min[1]) }); return c; }
+  copyDesk() { const c = structuredClone(this.desk.plan); c.plug = 0; if (c.layout === 'corner') Object.assign(c, { layout: 'wide', w: LAYOUTS.wide.w, d: Math.max(c.d, LAYOUTS.wide.min[1]) }); return c; }
   addDesk() {
     const S = this.state, P = this.plans; if (P.length >= plan.MAX_DESKS) return false; const c = this.copyDesk(); if (P.length === 1) S.shape = 'side';
     if (S.shape !== 'side') { const e = plan.extent(P); S.shape = 'free'; Object.assign(c, { x: rd(e.x1 + 0.3 + c.w / 200), z: rd(P[0].z - P[0].d / 200 + c.d / 200), r: 0 }); }
@@ -156,7 +163,7 @@ export class Studio {
   haulMove(e) {
     const H = this.haul; if (!H.live) { if (Math.hypot(e.clientX - H.x0, e.clientY - H.y0) < 5) return; H.live = true; document.body.classList.add('dragging'); }
     const p = this.cast(e.clientX, e.clientY).intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -H.y), new THREE.Vector3()); if (!p) return; const c = (v) => Math.round(Math.min(5.5, Math.max(-5.5, v)) * 100) / 100, P = this.plans;
-    H.d.plan.x = c(p.x + H.off[0]); H.d.plan.z = c(p.z + H.off[1]); if (!e.altKey) plan.snap(P, this.at); H.bad = plan.blocked(P, this.at); this.stand(H.d); const w = plan.wallLine(P); if (w < this.stage.zBack) this.stage.fit(w, plan.extent(P), false); this.showDesk(H.bad); this.wires.mark();
+    H.d.plan.x = c(p.x + H.off[0]); H.d.plan.z = c(p.z + H.off[1]); if (!e.altKey) plan.snap(P, this.at); H.bad = plan.blocked(P, this.at); this.stand(H.d); const w = this.backLine(); if (w < this.stage.zBack) this.stage.fit(w, plan.extent(P), false); this.showDesk(H.bad); this.wires.mark();
   }
   haulEnd(cancel) {
     const H = this.haul; if (!H) return; this.haul = null; this.stage.controls.enabled = true; document.body.classList.remove('dragging'); if (!H.live) return; const P = this.plans;
@@ -227,9 +234,54 @@ export class Studio {
   refresh(it) {
     if (this.base) for (const k of this.state.items) { const b = this.base.get(k.i); if (b?.[2] === it.i) [k.x, k.z, k.p, k.s] = b; }
     const kids = this.children(it.i); this.drop(this.objs.get(it.i)); this.make(it); this.place(it);
-    for (const k of kids) { this.rehome(k, it); this.place(k); }
+    const kept = new Set(this.objs.get(it.i).surfaces?.filter(Boolean).flatMap((s) => this.squeeze(s, kids.filter((k) => k.s === s.id))));
+    for (const k of kids) { if (!kept.has(k)) this.rehome(k, it); this.place(k); }
     this.shadows(); this.showFrame(); this.stage.touch(3);
   }
+  // ------------------------------------------------------------ racks that follow their gear
+  /** gear on a shelf from left to right, with half its size in the shelf's own directions */
+  rowOf(kids) { return kids.map((k) => { const [w, d] = this.dims(k), c = Math.abs(Math.cos(k.r)), s = Math.abs(Math.sin(k.r)); return { k, x: k.x, a: (w * c + d * s) / 2, b: (w * s + d * c) / 2 }; }).sort((p, q) => p.x - q.x); }
+  /** push gear on a shelf closer together so it all stays on; returns what has its place now */
+  squeeze(s, kids) {
+    if (s.bay || !kids.length) return []; const H = s.rects[0][3];
+    if (s.rack) { // lower rows move up just as far as they have to
+      if (kids.every((k) => k.z + this.foot(k, s)[1] / 2 < H + 0.001)) return []; let lim = H; const rows = [...new Set(kids.map(rowZ))].sort((a, b) => b - a), to = new Map();
+      for (const z of rows) { const d = this.foot(kids.find((k) => rowZ(k) === z), s)[1]; to.set(z, rd(Math.min(z + d / 2, lim) - d / 2)); lim = to.get(z) - d / 2; } if (lim < -0.001) return []; for (const k of kids) k.z = to.get(rowZ(k)); return kids;
+    }
+    const L = this.rowOf(kids), W = s.rects[0][1], near = (p, q) => Math.abs(p.k.z - q.k.z) < p.b + q.b - 0.001; if (L.every((p) => Math.abs(p.x) + p.a < W + 0.0005)) return [];
+    for (let i = L.length - 1; i >= 0; i--) { L[i].hi = W - L[i].a; for (let j = i + 1; j < L.length; j++) if (near(L[i], L[j])) L[i].hi = Math.min(L[i].hi, L[j].hi - L[i].a - L[j].a - GAP); }
+    for (let i = 0; i < L.length; i++) { let lo = L[i].a - W; for (let j = 0; j < i; j++) if (near(L[i], L[j])) lo = Math.max(lo, L[j].x + L[i].a + L[j].a + GAP); if (lo > L[i].hi + 0.0006) return []; L[i].x = Math.max(lo, Math.min(L[i].x, L[i].hi)); }
+    for (const p of L) p.k.x = rd(p.x); return kids;
+  }
+  /** the narrowest a stand can be with its gear still next to each other, in mm; 0 = empty, or no width to set */
+  snug(it) {
+    const reg = REG.get(it.t), r = reg.ranges?.w; if (!r || !reg.holds) return 0; let need = 0;
+    for (const s of this.objs.get(it.i).surfaces) { const L = this.rowOf(this.children(it.i).filter((k) => k.s === s.id)); L.forEach((p, i) => { p.l = 0; for (let j = 0; j < i; j++) if (Math.abs(p.k.z - L[j].k.z) < p.b + L[j].b - 0.001) p.l = Math.max(p.l, L[j].l + L[j].a * 2 + GAP); need = Math.max(need, p.l + p.a * 2); }); }
+    return need && Math.min(r[1], Math.max(r[0], Math.ceil(need * 1000 - 0.01)));
+  }
+  /** can a rack have this setting with everything that is in it now? */
+  allows(it, key, v) {
+    const kids = this.children(it.i), o = { ...it.o, [key]: v }; if (!kids.length) return true;
+    if (key === 'tiers' || key === 'cols') return new Set(kids.map((k) => k.s)).size <= o.tiers * o.cols; if (key === 'hp') return kids.every((k) => REG.get(it.t).holds(this.sizeUp(k), o)); return key !== 'u' || this.used(it) <= v;
+  }
+  /** rack units taken in an upright rack */
+  used(it) { const s = this.objs.get(it.i).surfaces[0], rows = new Map(this.children(it.i).map((k) => [rowZ(k), this.foot(k, s)[1]])); return Math.round([...rows.values()].reduce((a, b) => a + b, 0) / U); }
+  /** what is left in a rack, in words; '' for open shelves, null when it is full */
+  left(it) {
+    const L = this.objs.get(it.i).surfaces.filter(Boolean); if (L[0].rack) { const n = it.o.u - this.used(it); return n ? `${n}U free` : null; } if (!L[0].bay) return '';
+    const n = L.filter((s) => !this.children(it.i).some((k) => k.s === s.id)).length; return n ? `${n} free ${n > 1 ? 'places' : 'place'}` : null;
+  }
+  /** everything that still fits in a stand: devices from the list, and gear that stands loose in the setup */
+  fitting(i) {
+    const S = this.item(i), reg = S && REG.get(S.t); if (!reg?.holds || !this.objs.get(i)) return null; const seen = new Map(), types = new Set();
+    for (const r of REG.values()) {
+      if (r.cat !== 'device') continue; const k = { i: -1, t: r.id, p: 0, s: 0, x: 0, z: 0, r: 0, o: r.opt }, v = this.sizeUp(k); if (!reg.holds(v, S.o)) continue;
+      const key = [v.w, v.d, v.u, v.mount, r.h].join(); if (!seen.has(key)) seen.set(key, this.toShelf(k, S, true)); if (seen.get(key)) types.add(r.id);
+    }
+    return { types, loose: this.state.items.filter((k) => !k.p && REG.get(k.t).cat === 'device' && types.has(k.t)) };
+  }
+  /** a new device straight into a stand, which stays selected */
+  addInto(type, i) { const S = this.item(i), k = this.newItem(type); this.state.items.push(k); if (!S || !this.toShelf(k, S)) { this.state.items.pop(); return false; } this.make(k); this.place(k); this.shadows(); this.showFrame(); this.commit(); return true; }
   /** keep gear on its shelf, else on another shelf of the same stand, else on the desk next to it */
   rehome(k, base) {
     if (this.surface(k.p, k.s) && this.canSit(k, this.surface(k.p, k.s)) && this.settle(k)) return;
@@ -412,12 +464,12 @@ export class Studio {
   setOpt(k, v, i = this.sel) { const it = this.item(i); it.o[k] = v; this.refresh(it); if (!it.p) { this.settle(it); this.place(it); } this.showFrame(); }
   mark() { this.base = new Map(this.state.items.map((x) => [x.i, [x.x, x.z, x.p, x.s]])); }
   commit() { this.mark(); this.emit('change'); }
-  select(i) { if (this.wire) this.pickWire('', !i); if (i) this.setAt(this.deskOf(this.item(i))); if (this.sel === i) return this.showFrame(); this.sel = i; this.showFrame(); this.emit('select', i ? this.item(i) : null); }
+  select(i) { if (this.sock) { this.sock = 0; this.wires.mark(); if (!i && !this.sel) this.emit('select', null); } if (this.wire) this.pickWire('', !i); if (i) this.setAt(this.deskOf(this.item(i))); if (this.sel === i) return this.showFrame(); this.sel = i; this.showFrame(); this.emit('select', i ? this.item(i) : null); }
   // ------------------------------------------------------------ cables
   /** drop what was changed by hand on the cables of a removed item */
   forget(i) { const c = this.state.cables, hit = (k) => k.split(':').slice(1).includes(String(i)); c.add = c.add.filter(([, a, b]) => a !== i && b !== i); c.cut = c.cut.filter((k) => !hit(k)); for (const o of [c.tint, c.via]) for (const k of Object.keys(o)) if (hit(k)) delete o[k]; }
   wireOf(key) { return this.wires.list.find((l) => l.key === key); }
-  pickWire(key, tell = true) { if (this.wire === key) return; if (key) { this.sel = 0; this.showFrame(); } this.wire = this.wires.sel = key; this.wires.mark(); if (tell) this.emit('wire', key ? this.wireOf(key) : null); this.stage.touch(); }
+  pickWire(key, tell = true) { if (this.wire === key) return; if (key) { this.sock = 0; this.sel = 0; this.showFrame(); } this.wire = this.wires.sel = key; this.wires.mark(); if (tell) this.emit('wire', key ? this.wireOf(key) : null); this.stage.touch(); }
   removeWire(key = this.wire) { const l = this.wireOf(key), c = this.state.cables; if (!l) return; if (l.hand) c.add = c.add.filter(([k, a, b]) => `${k}:${a}:${b}` !== key); else c.cut.push(key); delete c.tint[key]; delete c.via[key]; this.pickWire(''); this.wires.mark(); this.commit(); }
   /** dragging a cable: the place where it was grabbed gets a fixed point on the desk that follows the pointer */
   pullStart(key, e) { const l = this.wireOf(key); this.pull = { key, x0: e.clientX, y0: e.clientY, p: this.wires.hit.clone(), l, was: JSON.stringify(this.state.cables.via[key] || null), n: -1 }; this.stage.controls.enabled = false; }
@@ -437,6 +489,27 @@ export class Studio {
   pullEnd(cancel) {
     const P = this.pull, c = this.state.cables.via; this.pull = null; this.stage.controls.enabled = true; document.body.classList.remove('dragging'); if (P.n < 0) { if (!cancel) this.pickWire(P.key); return; }
     if (cancel) { const w = JSON.parse(P.was); if (w) c[P.key] = w; else delete c[P.key]; } this.wires.mark(); if (!cancel) this.commit(); this.emit('wire', this.wireOf(P.key));
+  }
+  // ------------------------------------------------------------ power outlets
+  /** the outlet under the pointer, unless something stands in front of it */
+  socketAt(cx, cy) { if (this.wires.dirty) return null; const p = this.pickPoint(cx, cy), ray = this.ray; return this.wires.pickSocket(ray, p ? p.distanceTo(ray.ray.origin) : 1e9); }
+  outlet(i = this.sock) { return this.state.room.outlets.find((o) => o.i === i); }
+  pickSock(i) { if (i && this.sock !== i) { this.select(0); this.pickWire('', false); } this.sock = i; this.wires.mark(); this.stage.touch(); this.emit('select', null); }
+  /** give the automatic outlet a place of its own, so it can be changed */
+  ownOutlets() { const L = this.state.room.outlets; if (!L.length) { const o = this.wires.sockets?.[0]; L.push({ i: 1, w: 'back', a: rd(o?.a ?? 0), b: o?.b ?? 0.3 }); if (this.sock === -1) this.sock = 1; } return L; }
+  addOutlet() {
+    const L = this.ownOutlets(); if (L.length >= MAX_OUTLETS) return; const [[lo, hi]] = limits('back', this.stage.rect), taken = (a) => L.some((o) => o.w === 'back' && Math.abs(o.a - a) < 0.25), from = L.filter((o) => o.w === 'back').at(-1)?.a ?? 0; let a = from; for (let k = 1; k < 60 && taken(a); k++) { const q = from + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5; if (q >= lo && q <= hi) a = q; }
+    const i = Math.max(...L.map((o) => o.i)) + 1; L.push({ i, w: 'back', a: rd(a), b: 0.3 }); this.pickSock(i); this.commit();
+  }
+  removeOutlet(i = this.sock) { const r = this.state.room; r.outlets = r.outlets.filter((o) => o.i !== i); for (const d of this.plans) if (d.plug === i) d.plug = 0; this.sock = 0; this.wires.mark(); this.stage.touch(); this.commit(); this.emit('select', null); }
+  tugStart(o, e) { this.tug = { i: o.i, x0: e.clientX, y0: e.clientY, live: false, was: structuredClone(this.state.room.outlets) }; this.stage.controls.enabled = false; }
+  tugMove(e) {
+    const T = this.tug; if (!T.live) { if (Math.hypot(e.clientX - T.x0, e.clientY - T.y0) < 5) return; T.live = true; if (!T.i) { this.ownOutlets(); T.i = 1; } this.pickSock(T.i); document.body.classList.add('dragging'); }
+    const at = aim(this.cast(e.clientX, e.clientY), this.stage.rect), o = this.outlet(T.i); if (at && o) { Object.assign(o, at); this.wires.mark(); this.stage.touch(); }
+  }
+  tugEnd(cancel) {
+    const T = this.tug; this.tug = null; this.stage.controls.enabled = true; document.body.classList.remove('dragging'); if (!T.live) { if (!cancel) this.pickSock(T.i || -1); return; }
+    if (cancel) { this.state.room.outlets = T.was; this.sock = 0; } this.wires.mark(); this.stage.touch(); if (!cancel) this.commit(); this.emit('select', null);
   }
   /** let a cable find its own way again */
   freeWire(key = this.wire) { delete this.state.cables.via[key]; this.wires.mark(); this.commit(); this.emit('wire', this.wireOf(key)); }
@@ -460,8 +533,8 @@ export class Studio {
 
   focus(i = this.sel) { const it = this.item(i); if (!it) return; const g = this.objs.get(i).group, [w, d, h] = this.dims(it), c = g.localToWorld(new THREE.Vector3(0, h / 2, 0)), q = g.getWorldQuaternion(new THREE.Quaternion()), up = REG.get(it.t).upright, k = Math.max(w, d * 1.6, h) * (up ? 1.8 : 1.45) + 0.1, rack = this.surface(it.p, it.s).rack, v = new THREE.Vector3(...(up ? [0, 0.25, 1] : [0, 0.95, 0.8])).normalize().multiplyScalar(k).applyQuaternion(q); if (rack) v.set(0, 1, -0.2).normalize().multiplyScalar(k).applyQuaternion(rack.getWorldQuaternion(q)); this.stage.fly(c.clone().add(v).toArray(), c.toArray()); }
 
-  showFrame(bad = false) {
-    const it = this.item(this.sel), f = this.frame; if (!this.state || !this.desk) return; this.glow.set(this.sel, this.drag ? 0 : this.hover, bad);
+  showFrame(bad = false, note = '') {
+    const it = this.item(this.sel), f = this.frame; if (!this.state || !this.desk) return; this.glow.set(this.sel, this.drag ? 0 : this.hover, bad, note);
     if (!it || !this.drag?.live) { f.removeFromParent(); this.stage.touch(); return; } // the footprint only matters while moving
     const sf = this.surface(it.p, it.s), [w, d] = this.foot(it, sf), t = 0.0035, W = w + 0.014, D = d + 0.014, m = bad ? this.badMat : this.glow.kind(it) === 'rack' ? this.rackMat : this.okMat;
     sf.anchor.add(f); f.position.set(it.x, sf.rack ? 0.006 : 0.0012, it.z); f.rotation.y = it.r;
@@ -491,18 +564,40 @@ export class Studio {
 
   /** start dragging a brand-new item that comes from the catalogue */
   dragNew(type, e) { this.connect(null); const it = this.newItem(type); this.state.items.push(it); this.make(it); this.surface(it.p, it.s).anchor.add(this.objs.get(it.i).group); this.shadows(); this.select(it.i); this.drag = { it, off: [0, 0], isNew: true, live: true, x0: e.clientX, y0: e.clientY }; this.stage.controls.enabled = false; this.move(e); }
+  /** gear in a stand that lies mostly under the device being dragged */
+  under(it, sf) {
+    if (!sf?.stand) return null; const [w, d] = this.foot(it, sf); let best = null, m = 0.4;
+    for (const k of this.state.items) {
+      if (k === it || this.surface(k.p, k.s) !== sf) continue; const [a, b] = this.foot(k, sf), ox = Math.min(it.x + w / 2, k.x + a / 2) - Math.max(it.x - w / 2, k.x - a / 2), oz = Math.min(it.z + d / 2, k.z + b / 2) - Math.max(it.z - d / 2, k.z - b / 2);
+      const f = ox > 0 && oz > 0 ? (ox * oz) / Math.min(w * d, a * b) : 0; if (f > m) { m = f; best = k; }
+    } return best;
+  }
+  /** it takes the place of k, and k goes to where it came from. Side by side or above each other they keep the space they had together. */
+  swap(it, k, from, dry) {
+    const sf = this.surface(it.p, it.s), sg = this.surface(from.p, from.s), was = [{ ...it }, { ...k }]; if (!sg || !this.canSit(it, sf) || !this.canSit(k, sg)) return false;
+    const a = this.foot(it, sf), b = this.foot(k, sg), A = [k.x, k.z], B = [from.x, from.z], set = (o, p, sur, c, r) => { Object.assign(o, p, { x: rd(c[0]), z: rd(c[1]), r: sur.bay || sur.rack ? 0 : r }); return sur.rack ? !this.collides(o, sur, o.x, o.z, 0) : this.settle(o) && (!sur.stand || Math.hypot(o.x - c[0], o.z - c[1]) < 0.06); };
+    if (sf === sg) { const n = Math.abs(A[0] - B[0]) > Math.abs(A[1] - B[1]) ? 0 : 1, q = (B[n] < A[n] ? 1 : -1) * (b[n] - a[n]) / 2; A[n] += q; B[n] += q; } else if (sf.rack) A[1] += (a[1] - this.foot(k, sf)[1]) / 2; // the tops line up
+    const to = { p: k.p, s: k.s }; k.p = -9; const ok = set(it, to, sf, A, it.r) && set(k, { p: from.p, s: from.s }, sg, B, from.r);
+    if (!ok || dry) { Object.assign(it, was[0]); Object.assign(k, was[1]); } return ok;
+  }
   move(e) {
     const g = this.drag; if (!g) return;
     if (!g.live) { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 5) return; g.live = true; const [sx, sy] = this.toScreen(g.it); g.off = [sx - g.x0, sy - g.y0]; this.emit('drag', true); }
     const it = g.it, h = this.pickSurface(it, e.clientX + g.off[0], e.clientY + g.off[1]); if (!h) return;
     if (h.s.bay || h.s.rack) it.r = 0;
     const [w, d] = this.foot(it, h.s), sn = (v) => (e.altKey ? v : Math.round(v / SNAP) * SNAP), [x, z] = this.clamp(h.s, sn(h.x), sn(h.z), it.r, w, d);
-    it.p = h.s.stand ? h.s.owner : 0; it.s = h.s.id; it.x = rd(x); it.z = rd(z); this.place(it); this.showFrame(this.collides(it, h.s, x, z, it.r));
+    it.p = h.s.stand ? h.s.owner : 0; it.s = h.s.id; it.x = rd(x); it.z = rd(z); this.place(it);
+    const k = g.from && this.under(it, h.s); if (k && g.over !== k.i) { g.over = k.i; g.swaps = this.swap(it, k, g.from, true); } else if (!k) g.over = 0; // worked out once for each device it passes over
+    const bad = !(k && g.swaps) && this.collides(it, h.s, x, z, it.r), next = bad && g.isNew && it.p && this.toShelf(it, this.item(it.p), true);
+    this.showFrame(bad && !next, next ? 'Goes in the next free place' : k && g.swaps ? `Swaps with ${REG.get(k.t).name}` : '');
   }
   end(e, cancel) {
     const g = this.drag; if (!g) return; this.drag = null; cancel ||= g.isNew && this.isOut?.(e.clientX, e.clientY); this.stage.controls.enabled = true; const it = g.it; if (!g.live) return;
     const s = this.surface(it.p, it.s), p = !cancel && this.free(it, s, it.x, it.z, it.r);
-    if (p) { it.x = rd(p[0]); it.z = rd(p[1]); this.place(it); this.showFrame(); }
+    const k = !cancel && g.from && this.under(it, s), base = it.p && this.item(it.p);
+    if (k && this.swap(it, k, g.from)) { this.place(k); this.place(it); }
+    else if (p) { it.x = rd(p[0]); it.z = rd(p[1]); this.place(it); this.showFrame(); }
+    else if (!cancel && g.isNew && base && this.toShelf(it, base)) this.place(it); // that place is taken: the next free one in the same rack
     else if (g.isNew) { this.state.items = this.state.items.filter((x) => x !== it); this.forget(it.i); this.drop(this.objs.get(it.i)); this.objs.delete(it.i); this.select(0); this.shadows(); if (!cancel) this.emit('full'); }
     else { Object.assign(it, g.from); this.place(it); this.showFrame(); if (!cancel) this.emit('full'); }
     this.emit('drag', false); this.showFrame(); if (this.item(it.i)) this.setAt(this.deskOf(it)); this.commit();
@@ -510,17 +605,17 @@ export class Studio {
   bindPointer() {
     const el = this.stage.renderer.domElement, nav = this.stage.controls; let down = null;
     nav.hit = (x, y) => (this.desk ? this.pickPoint(x, y) : null);
-    nav.interrupt = (e) => { down = null; if (this.haul) this.haulEnd(true); else if (this.pull) this.pullEnd(true); else if (this.drag) this.end(e, true); nav.enabled = true; }; // a second finger takes over from dragging
+    nav.interrupt = (e) => { down = null; if (this.haul) this.haulEnd(true); else if (this.pull) this.pullEnd(true); else if (this.tug) this.tugEnd(true); else if (this.drag) this.end(e, true); nav.enabled = true; }; // a second finger takes over from dragging
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || this.drag || this.pull || this.haul) return; if (this.link) { this.linkStep(e, 'down'); if (nav.enabled) nav.begin('turn', e); return; } const i = this.pickItem(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, i };
+      if (e.button !== 0 || this.drag || this.pull || this.haul || this.tug) return; if (this.link) { this.linkStep(e, 'down'); if (nav.enabled) nav.begin('turn', e); return; } const plug = this.socketAt(e.clientX, e.clientY); if (plug) return this.tugStart(plug, e); const i = this.pickItem(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, i };
       if (i && i !== this.sel && isRug(this.item(i))) { down.rug = i; nav.begin('turn', e); } // a carpet covers a lot of floor: dragging over it turns the view, a click selects it, and then it can be dragged
       else if (i) { this.select(i); const it = this.item(i); this.drag = { it, x0: e.clientX, y0: e.clientY, from: { p: it.p, s: it.s, x: it.x, z: it.z, r: it.r } }; this.stage.controls.enabled = false; }
       else { const n = this.desks.length > 1 ? this.pickDesk(e.clientX, e.clientY) : -1; if (n >= 0 && this.deskMode) return this.haulStart(n, e); const c = this.pickCable(e.clientX, e.clientY); down.n = c ? -1 : n; if (c) this.pullStart(c, e); else nav.begin('turn', e); }
     }, true);
-    addEventListener('pointermove', (e) => { if (this.link) { if (e.target === el) { this.linkStep(e, 'move'); el.style.cursor = 'crosshair'; } } else if (this.drag) this.move(e); else if (this.haul) this.haulMove(e); else if (this.pull) this.pullMove(e); else if (nav.tool) { if (this.hover) { this.hover = 0; this.showFrame(); } } else if (e.target === el && !e.buttons && e.pointerType === 'mouse') { const t = performance.now(); if (t - (this.ht || 0) > 60) { this.ht = t; const i = this.pickItem(e.clientX, e.clientY); if (i !== this.hover) { this.hover = i; this.showFrame(); } el.style.cursor = i || (this.deskMode && this.desks.length > 1 && this.pickDesk(e.clientX, e.clientY) >= 0) || this.pickCable(e.clientX, e.clientY) ? 'grab' : ''; } } });
-    addEventListener('pointerup', (e) => { if (this.link) { if (e.target === el && this.link.a) this.linkStep(e, 'up'); this.stage.controls.enabled = true; down = null; } else if (this.drag) this.end(e); else if (this.haul) this.haulEnd(); else if (this.pull) this.pullEnd(); else if (down && (!down.i || down.rug) && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.target === el) { this.select(down.rug || 0); if (down.n >= 0) this.setAt(down.n); } down = null; });
+    addEventListener('pointermove', (e) => { if (this.link) { if (e.target === el) { this.linkStep(e, 'move'); el.style.cursor = 'crosshair'; } } else if (this.drag) this.move(e); else if (this.haul) this.haulMove(e); else if (this.pull) this.pullMove(e); else if (this.tug) this.tugMove(e); else if (nav.tool) { if (this.hover) { this.hover = 0; this.showFrame(); } } else if (e.target === el && !e.buttons && e.pointerType === 'mouse') { const t = performance.now(); if (t - (this.ht || 0) > 60) { this.ht = t; const plug = this.socketAt(e.clientX, e.clientY), i = plug ? 0 : this.pickItem(e.clientX, e.clientY); if (i !== this.hover) { this.hover = i; this.showFrame(); } el.style.cursor = plug || i || (this.deskMode && this.desks.length > 1 && this.pickDesk(e.clientX, e.clientY) >= 0) || this.pickCable(e.clientX, e.clientY) ? 'grab' : ''; } } });
+    addEventListener('pointerup', (e) => { if (this.link) { if (e.target === el && this.link.a) this.linkStep(e, 'up'); this.stage.controls.enabled = true; down = null; } else if (this.drag) this.end(e); else if (this.haul) this.haulEnd(); else if (this.pull) this.pullEnd(); else if (this.tug) this.tugEnd(); else if (down && (!down.i || down.rug) && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.target === el) { this.select(down.rug || 0); if (down.n >= 0) this.setAt(down.n); } down = null; });
     el.addEventListener('pointerleave', () => { if (this.hover) { this.hover = 0; this.showFrame(); } });
-    addEventListener('pointercancel', (e) => (this.haul ? this.haulEnd(true) : this.pull ? this.pullEnd(true) : this.end(e, true)));
+    addEventListener('pointercancel', (e) => (this.haul ? this.haulEnd(true) : this.pull ? this.pullEnd(true) : this.tug ? this.tugEnd(true) : this.end(e, true)));
     el.addEventListener('dblclick', (e) => { const i = this.pickItem(e.clientX, e.clientY); if (i) this.focus(i); else if (!this.link) this.stage.overview(this.bounds()); });
   }
 }

@@ -6,9 +6,11 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 
 - Up to six desks, side by side, facing each other, in a U or in a square
 - 140 synths, drum machines, sequencers, mixers and pedals, all drawn in code; about half are detailed models based on product photos, the rest are simpler (see `MODELS.md`)
-- Stands, racks made for one series, and upright 19-inch racks (slim, desktop and floor-standing)
+- Stands, racks made for one series, and upright 19-inch racks (slim, desktop and floor-standing). Stands snap to the width of their gear, a rack shows what still fits in it, and devices swap places when you drop one on another
 - Cables that find their own way around the gear, and patch cables on semi-modular synths
 - Up to four walls in plaster, brick, concrete or wood slats, with curtains, foam, fabric panels or diffusers, and one-click moods
+- Power outlets where yours are, with the length of cable each one needs
+- Walk through your studio at eye height (press G)
 - Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
 - One tempo for the whole desk: steps and LEDs run along
 - Saves in the browser, or as a link that holds the whole setup
@@ -32,6 +34,8 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/models/owned.js`: detailed models, real sizes. `devices.js`: the rest, approximate sizes. `sq64.js`: Korg SQ-64. `airas.js`: Roland AIRA Compact S-1, J-6 and T-8, which share one case. `micros.js`: Behringer JT-4000M, JT-4000 and UB-1 Micro. `controllers.js`: Behringer Swing, MS-1 MKII and BCR32. `pedals.js`: Zoom MultiStomp and Behringer compact pedals; a housing of its own goes in `opt.solid`, the main panel in `opt.deck` and extra sloping faces in `opt.faces`, and `PEDAL_PORTS()` tells the cables where the sockets are. `replicas.js`: the Eurorack-format Behringers (Model D, K-2, Pro-800, Pro-1, Neutron, Toro, Wasp Deluxe), drawn from product photos; `plan()` lets you use photo coordinates directly. `desktops.js`: Behringer Crave, Edge, Grind and Spice, which share one flat case with wooden ends (`opt.block`). `arturia.js`: KeyStep, KeyStep 37, KeyStep Pro and BeatStep Pro. `minis.js`: the seven Behringer Minis, which share one housing (`opt.shell` in `kit.js`). `volcas.js`: the eleven Korg Volcas, which share one case with a sunken touch strip (`opt.tray`). `freaks.js`: Arturia MicroFreak and MiniFreak in three editions. `fm1.js`: M-VAVE FM-1 in seven colours. `korgs.js`: MS-20 mini, MS-20 FS, MS-10, SQ-1 and the Kaoss Pads. `circuits.js`: Novation Circuit Tracks and Rhythm. `nts.js`: Korg NTS-1 and mkII. `logues.js`: Korg monologue and minilogue series. `drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share. `b2600.js`: Behringer 2600 in three versions. A device gets versions through `colors` + `make`; `opt` inside a version can change the housing or keys too.
 - `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor.
 - `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).
+- `src/scene/outlets.js`: power outlets on the walls or in the floor (`state.room.outlets`; empty = one that places itself), and the shortest way for a lead around the desks. `desk.plug` is the outlet chosen for a desk, 0 = the nearest. Desks on the same outlet share it through the strip of the closest desk.
+- `src/scene/walk.js`: walking through the studio at eye height, with collisions.
 - `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
 - `src/scene/clock.js`: one tempo for the whole desk; running lights, beat blinks and level meters are patterns in a shader. In a panel description, give a light its pattern with `chase`, `beat`, `lfo`, `meter` or `steady` (from `kit.js`). `ScenePass` in `stage.js` keeps the drawn scene, so while the clock runs only the lights are redrawn.
 - Display switches (`state.view`, `setView()` in `studio.js`): `cables` hides the cables without changing them, `patch` hides the patch cables on semi-modular synths, `lit` turns off everything that glows on gear, `tags` hides the name tags `room` the walls and floor and `contact` the contact shadows. A material joins in through `follow()` in `clock.js`.
@@ -43,7 +47,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
 - `src/scene/cables.js`: automatic and hand-drawn cables, and how they find their way around the gear. Points placed by dragging a cable are kept per cable in `cables.via`.
 - `src/scene/patch.js`: patch cables on semi-modular synths, for show only. `src/models/patches.js` lists which sockets are connected, by socket label; a synth in that list gets its own "Patch cables" switch.
-- `src/studio.js`: placing, dragging, collisions. `src/store.js`: saving, undo, share links.
+- `src/studio.js`: placing, dragging, collisions. `snug()` and `squeeze()` keep a stand as wide as its gear needs, `swap()` trades two devices, `fitting()` lists what still fits in a stand, and `backLine()` puts the desks against the wall or in the middle (`state.room.spot`). `src/store.js`: saving, undo, share links.
 
 Setups are saved in the browser's local storage. A share link holds the whole setup in the part after `#`, which browsers don't send to the server.
 

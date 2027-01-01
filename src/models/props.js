@@ -50,7 +50,7 @@ const tierHeight = (tiers, tilt) => Math.max(...tiers.map(([y, , d]) => y + d * 
 const tierProp = (id, name, note, w, range, tilt, mk, extra = {}) => add(id, {
   name, note, cat: 'stand', opt: { w, tilt, color: '#1d1e20' }, ranges: { w: range, tilt: [0, 45] }, colors: extra.sides ? ['walnut', 'oak', '#1d1e20', '#e9e8e3'] : ['#1d1e20', '#e9e8e3', '#8d9092'], ...extra,
   holds: (v, o) => v.w <= o.w + 4 && v.d <= mk(0)[0][2] + 14,
-  take(v) { const o = { w: Math.max(extra.opt?.w || w, up10(v.w + 8)), ...(extra.lean && { tilt: extra.lean(v) }) }; return o.w <= range[1] && v.d > mk(0)[0][2] * 0.45 && this.holds(v, o) ? o : null; },
+  take(v) { const o = { w: Math.max(extra.opt?.w || range[0], Math.ceil(v.w) + 2), ...(extra.lean && { tilt: extra.lean(v) }) }; return o.w <= range[1] && v.d > mk(0)[0][2] * 0.45 && this.holds(v, o) ? o : null; },
   size: (o) => [o.w + (extra.sides ? 28 : 0), tierDepth(mk(o.tilt), o.tilt), tierHeight(mk(o.tilt), o.tilt)],
   build: (o) => tiered(mk(o.tilt), extra)({ ...o, D: tierDepth(mk(o.tilt), o.tilt) }),
 });

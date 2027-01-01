@@ -64,6 +64,7 @@ export class Stage {
 
     this.floorMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
     this.walls = new Walls(s); this.contact = true; this.roomOn = true;
+    this.ceiling = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d5d3cc', roughness: 1 })); this.ceiling.position.y = 3.3; this.ceiling.visible = false; s.add(this.ceiling); // only there while you walk around
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 16), this.floorMat); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true;
     // without the room only a soft shadow is left on the ground, under the desk and whatever stands next to it
     this.footing = () => []; this.ground = new THREE.Mesh(new THREE.PlaneGeometry(26, 26).rotateX(-Math.PI / 2), softMat()); this.ground.visible = false;
@@ -112,11 +113,12 @@ export class Stage {
   }
   /** put the walls and the floor in place; without side or front walls the room simply runs on there */
   house(zBack, e, x, z) {
-    const W = this.look4; if (!W) { this.zWall = zBack - 0.07; return; } const on = (k) => W[k].t !== 'open', zw = (this.zWall = zBack - 0.07 - depthOf(W.back));
+    const W = this.look4; if (!W) { this.zWall = zBack - 0.07; this.rect = { l: e.x0 - 4, r: e.x1 + 4, b: this.zWall, f: e.z1 + 4, on: { back: true }, panels: {} }; return; } const on = (k) => W[k].t !== 'open', zw = (this.zWall = zBack - 0.07 - depthOf(W.back));
     const l = on('left') ? Math.min(-2.6, e.x0 - 1.7) - 0.04 - depthOf(W.left) : x - 11, r = on('right') ? Math.max(2.6, e.x1 + 1.7) + 0.04 + depthOf(W.right) : x + 11, f = on('front') ? Math.max(zBack + 3, e.z1 + 1.6) + 0.04 + depthOf(W.front) : zw + 16;
+    this.rect = { l: on('left') ? l : e.x0 - 4, r: on('right') ? r : e.x1 + 4, b: zw, f: on('front') ? f : e.z1 + 4, on: Object.fromEntries(Object.keys(W).map((k) => [k, on(k)])), panels: Object.fromEntries(Object.entries(W).map(([k, v]) => [k, v.k !== 'none' && v.k !== 'curtain'])) }; // the space you can use; without a wall it ends a few metres from the desks
     const cx = (l + r) / 2, cz = (zw + f) / 2, w = r - l, d = f - zw, wide = e.x1 - e.x0 + 0.5, deep = Math.max(1.6, e.z1 - e.z0 + 0.4);
     this.walls.set('back', W.back, cx, zw, w, x - cx, wide); this.walls.set('front', W.front, cx, f, w, cx - x, wide); this.walls.set('left', W.left, l, cz, d, cz - z, deep); this.walls.set('right', W.right, r, cz, d, z - cz, deep);
-    this.floor.position.set(cx, 0, cz); this.floor.scale.set(w / 22, d / 16, 1); this.floorMat.map?.repeat.set((12.57 * w) / 22, (9.6 * d) / 16);
+    this.ceiling.position.set(cx, 3.3, cz); this.ceiling.scale.set(w, 1, d); this.floor.position.set(cx, 0, cz); this.floor.scale.set(w / 22, d / 16, 1); this.floorMat.map?.repeat.set((12.57 * w) / 22, (9.6 * d) / 16);
   }
   /** the wall and floor, or a plain backdrop without them */
   showRoom(on) { this.roomOn = this.walls.group.visible = this.floor.visible = on; this.ground.visible = !on; this.backdrop(); }
@@ -142,7 +144,7 @@ export class Stage {
   start(onFrame) {
     this.renderer.setAnimationLoop((now) => {
       if (this.flight) { const f = this.flight, k = Math.min(1, (now - f.t) / 700), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; this.camera.position.lerpVectors(f.a, f.A, e); this.controls.target.lerpVectors(f.b, f.B, e); this.controls.dirty = true; if (k === 1) this.flight = null; }
-      this.controls.flying = !!this.flight; this.controls.update(now); const running = onFrame?.(now);
+      this.controls.flying = !!this.flight; this.walker ? this.walker.step(now) : this.controls.update(now); const running = onFrame?.(now);
       this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.look(); if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }
       else if (running && now - (this.last || 0) > 30) { this.last = now; this.lightsOnly = true; this.composer.render(); this.lightsOnly = false; } // about 30 times a second
     });

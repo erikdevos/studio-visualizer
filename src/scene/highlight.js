@@ -55,12 +55,12 @@ export class Highlight {
     if (this.kind(it) === 'rack') { const n = st.children(it.i).length; return [name, n ? `Moves with ${n} ${n > 1 ? 'items' : 'item'}` : 'Empty']; }
     return [name, it.p ? where(REG.get(st.item(it.p).t).name) : ''];
   }
-  set(sel, hov, bad) {
+  set(sel, hov, bad, note) {
     const st = this.st, P = this.pass, one = [sel, hov && hov !== sel ? hov : 0].map((i) => (i && st.item(i)) || null);
     this.items = one; [P.sel, P.hov] = one.map((it) => (it && st.objs.get(it.i)?.group) || null); P.enabled = !!(P.sel || P.hov);
     one.forEach((it, i) => {
       const e = this.tags[i]; e.hidden = !it || !st.state.view.tags; if (!it) return; const c = i === 0 && bad ? 'bad' : this.kind(it), [a, b] = this.text(it);
-      P.uniforms[i ? 'hovC' : 'selC'].value.setStyle(TINT[c], THREE.LinearSRGBColorSpace); e.dataset.kind = c; e.replaceChildren(a); const s = document.createElement('small'); s.textContent = i === 0 && bad ? 'No room here' : b; if (s.textContent) e.append(s);
+      P.uniforms[i ? 'hovC' : 'selC'].value.setStyle(TINT[c], THREE.LinearSRGBColorSpace); e.dataset.kind = c; e.replaceChildren(a); const s = document.createElement('small'); s.textContent = i === 0 && bad ? 'No room here' : (i === 0 && note) || b; if (s.textContent) e.append(s);
     });
     this.place(); st.stage.touch();
   }

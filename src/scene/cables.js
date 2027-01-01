@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { REG } from '../registry.js';
 import { PEDAL_PORTS } from '../models/pedals.js';
-import { PER } from './plan.js';
+import { PER, rectsOf, toDesk } from './plan.js';
+import { badge, floorWays, locate, plugDown, plugIn } from './outlets.js';
 
 export const KINDS = { power: 'Power', audio: 'Audio', midi: 'MIDI' };
 export const MIDI_COLORS = ['#e5483a', '#f2b632', '#2f9e63', '#2f7fd1', '#e8702a', '#8a4fc4', '#22b3b0', '#e65a9c'];
@@ -191,10 +192,10 @@ const MAT = { black: std({ color: '#17181a' }), adapter: std({ color: '#1d1f21',
 const UP = V(0, 1, 0);
 
 export class Cables {
-  constructor(studio) { this.st = studio; this.group = new THREE.Group(); this.box = new THREE.Group(); this.group.add(this.box); studio.stage.scene.add(this.group); this.live = new Map(); this.mats = new Map(); this.list = []; this.leads = new Map(); this.sel = ''; this.dirty = true; this.last = 0; this.took = 0; }
+  constructor(studio) { this.st = studio; this.group = new THREE.Group(); this.box = new THREE.Group(); this.group.add(this.box); studio.stage.scene.add(this.group); this.live = new Map(); this.mats = new Map(); this.list = []; this.leads = new Map(); this.sel = ''; this.marked = false; this.dirty = true; this.last = 0; this.took = 0; }
   mark() { this.dirty = true; }
   /** called every frame; while something moves, rebuilding is rationed to what the machine can keep up with */
-  tick(now) { if (!this.dirty || !this.st.desk || !this.group.visible) return; if ((this.st.drag || this.st.pull || this.st.haul) && now - this.last < Math.max(40, this.took * 3)) return; this.last = now; this.update(); }
+  tick(now) { if (!this.dirty || !this.st.desk || !this.group.visible) return; if ((this.st.drag || this.st.pull || this.st.haul || this.st.tug) && now - this.last < Math.max(40, this.took * 3)) return; this.last = now; this.update(); }
   mat(c) { if (!this.mats.has(c)) this.mats.set(c, std({ color: c })); return this.mats.get(c); }
 
   update() {
@@ -246,14 +247,36 @@ export class Cables {
   room(p, d, uid) { const a = V(); for (let t = 0.006; t < 0.07; t += 0.004) { a.copy(p).addScaledVector(d, t); for (const b of this.boxes) { if (b.uid === uid) continue; const m = b.inv, X = m[0] * a.x + m[4] * a.y + m[8] * a.z + m[12], Y = m[1] * a.x + m[5] * a.y + m[9] * a.z + m[13], Z = m[2] * a.x + m[6] * a.y + m[10] * a.z + m[14]; if (Math.abs(X) < b.w && Math.abs(Z) < b.d && Y > b.y0 && Y < Math.max(b.hr, b.hf)) return t; } } return 0.07; }
   free(v) { v.group.removeFromParent(); for (const g of v.own) g.dispose(); }
 
-  /** a power strip under the back of every desk; one of them is plugged into the wall, the others into that one */
+  /** a power strip under the back of every desk, each plugged into an outlet or into the strip of a desk closer to it */
   outlets(links, X) {
     const b = this.box, D = this.st.desks, st = this.st, zw = st.stage.zWall, r = RAD.iec; for (const c of [...b.children]) c.removeFromParent(); this.onWall = []; const used = new Set();
     const mesh = (to, g, m, x, y, z, s) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); if (s) q.scale.set(...s); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
     /** a black lead; drawn again only when its way changes */
-    const lead = (key, P) => { const sig = P.map((p) => p.toArray().map((v) => v.toFixed(3)).join()).join(';') + this.around(P); let o = this.leads.get(key); used.add(key); if (o?.sig !== sig) { o?.geo.dispose(); const c = relax(P, r, BEND.power, this.boxes, zw); o = { sig, geo: new THREE.TubeGeometry(c, Math.min(500, Math.round(c.n * 1.2)), r, 7) }; this.leads.set(key, o); } const m = new THREE.Mesh(o.geo, MAT.black); m.castShadow = true; b.add(m); return m; };
-    if (links.length) {
-      const per = D.map((F) => links.filter((l) => l.F === F)), rank = (F) => F.plan.z + (this.walled(F) ? 0 : 9), root = D.reduce((a, F) => (rank(F) < rank(a) - 1e-3 ? F : a)), subs = D.filter((F) => F !== root && per[F.n].length);
+    const lead = (key, P) => { const sig = P.map((p) => p.toArray().map((v) => v.toFixed(3)).join()).join(';') + this.around(P); let o = this.leads.get(key); used.add(key); if (o?.sig !== sig) { o?.geo.dispose(); const c = relax(P, r, BEND.power, this.boxes, zw); o = { sig, len: c.getLength(), geo: new THREE.TubeGeometry(c, Math.min(500, Math.round(c.n * 1.2)), r, 7) }; this.leads.set(key, o); } const m = new THREE.Mesh(o.geo, MAT.black); m.castShadow = true; b.add(m); return m; };
+    const R = st.stage.rect, own = st.state.room.outlets, per = D.map((F) => links.filter((l) => l.F === F)), r2 = r * 2; this.sockets = []; this.plugged = new Map(); this.badges = [];
+    const gap = (F) => (this.walled(F) ? F.plan.z + F.zBack - zw : 1), rank = (F) => F.plan.z + (this.walled(F) ? 0 : 9), front = D.reduce((a, F) => (rank(F) < rank(a) - 1e-3 ? F : a));
+    /** where the lead of desk F leaves the back edge: a place along it, and the spot on the floor below */
+    const leave = (F, s) => { const x = s * (F.W / 2 - 0.1), off = Math.min(0.12, gap(F) * 0.5), p = V(x, 0, F.zBack - off).applyMatrix4(F.mat); return { x, off, p: [p.x, p.z] }; };
+    const under = (F, o) => o.w === 'floor' && rectsOf(F.plan).some(([a, c, e, f]) => { const [x, z] = toDesk(F.plan, o.p.x, o.p.z); return x > a && x < c && z > e && z < f; });
+    let ways; const way = (a, b) => (ways ||= floorWays(st.plans, R))(a, b), foot = (o) => (o.w === 'floor' ? [o.p.x, o.p.z] : [o.p.x + o.n.x * 0.16, o.p.z + o.n.z * 0.16]);
+    /** the best way from the strip under desk F to outlet o */
+    const plan = (F, o) => {
+      const lx = V().copy(o.p).applyMatrix4(F.inv).x; if (o.w === 'back' && this.walled(F) && Math.abs(lx) < F.W / 2 - 0.05) return { how: 'hang', x: lx, len: 0.5 + Math.abs(lx) * 0.6 };
+      if (under(F, o)) return { how: 'down', len: 0.6 + Math.abs(lx) }; let best = null; for (const s of [1, -1]) { const q = leave(F, s), w = way(q.p, foot(o)), len = w.len + F.W / 2 + 0.7 + (s < 0 ? 0.15 : 0); if (!best || len < best.len - 1e-6) best = { how: 'floor', ...q, pts: w.pts, len }; } return best;
+    };
+    if (own.length && st.state.cables.power) this.sockets = own.map((o) => locate(o, R)).filter(Boolean);
+    else if (links.length) { const near = this.walled(front), c = V(near ? Math.min(0.5, front.W * 0.28) : front.W / 2 - 0.1, 0, front.zBack).applyMatrix4(front.mat); this.sockets = [locate({ i: 0, w: 'back', a: c.x, b: 0.3 }, R)]; }
+    const all = this.sockets.length ? this.sockets : links.length ? [{ ...locate({ i: 0, w: 'back', a: 0, b: 0.3 }, R), lost: true }] : [];
+    // every desk goes to the outlet you chose, or to the nearest one; desks on the same outlet share it through the strip of the closest desk
+    const groups = all.map((o) => ({ o, list: [] })); if (groups.length) for (const F of D) if (per[F.n].length) { const g = groups.find((q) => q.o.i && q.o.i === F.plan.plug) || (groups.length < 2 ? groups[0] : groups.map((q) => [plan(F, q.o).len, q]).sort((a, c) => a[0] - c[0])[0][1]); g.list.push(F); }
+    for (const { o, list: desks } of groups) {
+      const key = `wall:${o.i}`; let socket = null; if (!o.lost) { // the outlet itself
+        socket = new THREE.Group(); socket.position.copy(o.p); socket.quaternion.setFromUnitVectors(V(0, 0, 1), o.n); b.add(socket); this.onWall.push(socket); mesh(socket, GEO.box, MAT.strip, 0, 0, 0, [0.082, 0.082, 0.008]); mesh(socket, GEO.outlet, MAT.hole, 0, 0, 0.0045).rotation.x = Math.PI / 2;
+        const grab = mesh(socket, GEO.box, MAT.hole, 0, 0, 0.03, [0.15, 0.15, 0.09]); grab.visible = false; o.grab = grab; if (st.sock === (o.i || -1)) mesh(socket, GEO.box, MAT.hi, 0, 0, 0, [0.1, 0.1, 0.02]).castShadow = false;
+        const t = badge(String(o.i || 1), st.sock === (o.i || -1)); t.position.set(0, o.w === 'floor' ? 0 : 0.11, o.w === 'floor' ? 0.17 : 0.03); t.visible = this.marked; socket.add(t); o.badge = t; this.badges.push(t);
+      }
+      if (!desks.length) continue; const routes = new Map(desks.map((F) => [F, plan(F, o)])), root = !o.i ? front : desks.reduce((a, F) => (routes.get(F).len < routes.get(a).len - 1e-3 ? F : a)), subs = desks.filter((F) => F !== root);
+      if (socket) mesh(socket, GEO.iec, MAT.black, 0, 0, 0.02); let feeds = [];
       for (const F of [...subs, root]) {
         const g = new THREE.Group(); g.applyMatrix4(F.mat); b.add(g); const add = (...a) => mesh(g, ...a), wx = (l) => (l.from ? V().setFromMatrixPosition(l.from.mat).applyMatrix4(F.inv).x : X(l.a, F));
         const list = [...per[F.n], ...(F === root ? subs.map((from) => ({ from })) : [])].sort((p, q) => wx(p) - wx(q)); if (!list.length) continue;
@@ -262,19 +285,22 @@ export class Cables {
           const part = list.filter((_, i) => i % rows === k), z = F.zBack + 0.17 + k * 0.09; add(GEO.box, MAT.strip, 0.012, y + 0.016, z, [L, 0.03, 0.054]); add(GEO.box, MAT.red, -L / 2 + 0.026, y, z, [0.014, 0.004, 0.022]);
           part.forEach((l, i) => { const x = (i - (part.length - 1) / 2) * PITCH + 0.022, t = l.from ? 'iec' : powerType(st.item(l.a)); l.type = t; l.out = V(x, y - DROP[t], z); add(GEO.outlet, MAT.hole, x, y, z); add(GEO[t], MAT.adapter, x, y - DROP[t] / 2, z); });
         }
-        if (F === root) F.feeds = list.filter((l) => l.from);
+        if (F === root) feeds = list.filter((l) => l.from);
       }
       const start = (F, x) => { const [e, y] = F.tail, low = F.y0 - F.under; return this.world(F, [V(e - 0.01, y + 0.014, F.zBack + 0.17), V(e + 0.03, y - 0.01, F.zBack + 0.165), V((e + x) / 2 + 0.03, low - 0.07, F.zBack + 0.08), V(x, low - 0.01, F.zBack - 0.02)]); };
-      for (const l of root.feeds) { // from the strip under another desk to this one
+      for (const l of feeds) { // from the strip under another desk to this one
         const F = l.from, o = l.out, xa = Math.min(F.tail[0] + 0.1, F.W / 2 - 0.12), c = this.cross(F, xa, root, null, r, 0), xb = Math.min(root.W / 2 - 0.12, Math.max(0.12 - root.W / 2, o.x + (c.side || 0) * 0.2)), low = root.y0 - root.under;
         lead(`strip:${F.n}`, [...start(F, xa), ...this.cross(F, xa, root, xb, r, 0), ...this.world(root, [V(xb, low - 0.01, root.zBack - 0.014), V((xb + o.x) / 2, Math.min(low, o.y) - 0.07, root.zBack + 0.1), V(o.x, o.y - 0.05, o.z - 0.012), V(o.x, o.y - 0.012, o.z), o.clone()])]);
       }
-      const F = root, near = this.walled(F), x = Math.min(0.5, F.W * 0.28), c = V(near ? x : F.W / 2 - 0.1, 0, F.zBack).applyMatrix4(F.mat), w = zw + 0.004, X0 = c.x; const socket = [mesh(b, GEO.box, MAT.strip, X0, 0.3, w, [0.082, 0.082, 0.008]), mesh(b, GEO.outlet, MAT.hole, X0, 0.3, w + 0.0045), mesh(b, GEO.iec, MAT.black, X0, 0.3, w + 0.02)]; socket[1].rotation.x = Math.PI / 2;
-      const end = [V(X0 + 0.01, 0.4, w + 0.05), V(X0, 0.24, w + 0.045), V(X0, 0.283, w + 0.022)];
-      if (near) { // hangs straight down between desk and wall
-        const [e, y] = F.tail, P = this.world(F, [V(e - 0.01, y + 0.014, F.zBack + 0.17), V(e + 0.03, y - 0.01, F.zBack + 0.165), V((e + x) / 2 + 0.03, F.y0 - F.under - 0.13, F.zBack + 0.08)]), sig = [...P, ...end].map((p) => p.toArray().map((v) => v.toFixed(3)).join()).join(';'); let o = this.leads.get('wall'); used.add('wall');
-        if (o?.sig !== sig) { o?.geo.dispose(); o = { sig, geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...P, ...end], false, 'centripetal'), 70, r, 7) }; this.leads.set('wall', o); } const m = new THREE.Mesh(o.geo, MAT.black); m.castShadow = true; b.add(m); this.onWall = [...socket, m];
-      } else { const x1 = F.W / 2 - 0.1, P = start(F, x1), q = this.world(F, [V(x1, 0.1, F.zBack - 0.04), V(x1, r * 2, F.zBack - 0.12)]); this.onWall = [...socket, lead('wall', [...P, ...q, V(X0, r * 2, w + 0.16), V(X0, 0.08, w + 0.05), V(X0, 0.2, w + 0.045), V(X0, 0.283, w + 0.022)])]; }
+      if (o.lost) continue; const F = root, go = routes.get(root) || plan(root, o), info = { desks: desks.map((d) => d.n).sort((a, c) => a - c), root: root.n, plugs: desks.reduce((n, d) => n + per[d.n].length, 0), len: 0 }; this.plugged.set(o.i, info);
+      if (go.how === 'hang') { // hangs straight down between desk and wall
+        const [e, y] = F.tail, P = [...this.world(F, [V(e - 0.01, y + 0.014, F.zBack + 0.17), V(e + 0.03, y - 0.01, F.zBack + 0.165), V((e + go.x) / 2 + 0.03, F.y0 - F.under - 0.13, F.zBack + 0.08)]), ...plugIn(o, r, F.y0 - F.under - 0.1)], sig = P.map((p) => p.toArray().map((v) => v.toFixed(3)).join()).join(';'); let q = this.leads.get(key); used.add(key);
+        if (q?.sig !== sig) { q?.geo.dispose(); const c = new THREE.CatmullRomCurve3(P, false, 'centripetal'); q = { sig, len: c.getLength(), geo: new THREE.TubeGeometry(c, 70, r, 7) }; this.leads.set(key, q); } const m = new THREE.Mesh(q.geo, MAT.black); m.castShadow = true; b.add(m); this.onWall.push(m);
+      } else {
+        let P; if (go.how === 'down') { const [e, y] = F.tail; P = this.world(F, [V(e - 0.01, y + 0.014, F.zBack + 0.17), V(e + 0.035, y - 0.01, F.zBack + 0.17), V(e + 0.07, y * 0.6, F.zBack + 0.18), V(e + 0.07, 0.12, F.zBack + 0.2)]); const q = P.at(-1); P.push(V(q.x + (o.p.x - q.x) * 0.25, r2, q.z + (o.p.z - q.z) * 0.25)); if (Math.hypot(o.p.x - q.x, o.p.z - q.z) > 0.3) P.push(...plugDown(o, r, q.x, q.z)); else { P.splice(-2); P.push(...plugDown(o, r, q.x, q.z).slice(2)); } }
+        else { P = [...start(F, go.x), ...this.world(F, [V(go.x, 0.1, F.zBack - go.off * 0.34), V(go.x, r2, F.zBack - go.off)]), ...go.pts.slice(1, -1).map(([x, z]) => V(x, r2, z))]; const q = go.pts.at(-2); P.push(...(o.w === 'floor' ? plugDown(o, r, ...q) : plugIn(o, r))); }
+        this.onWall.push(lead(key, P));
+      } info.len = this.leads.get(key).len; info.link = subs.reduce((n, d) => n + (this.leads.get(`strip:${d.n}`)?.len || 0), 0);
     }
     for (const [k, o] of this.leads) if (!used.has(k)) { o.geo.dispose(); this.leads.delete(k); } this.wall(st.state.view.room);
   }
@@ -295,8 +321,15 @@ export class Cables {
     else { const fa = at(A, ca + p * 0.24, r * 2, za + 0.12), fb = at(B, cb + q * 0.24, r * 2, zb + 0.12); P.push(at(A, ca, 0.13, za), at(A, ca + p * 0.1, r * 2, za + 0.01), fa, fb, at(B, cb + q * 0.1, r * 2, zb + 0.01), at(B, cb, 0.13, zb)); }
     P.push(g, ...along(B, xb, cb, hb, zb)); for (const v of P) v.done = true; return P;
   }
-  /** the wall socket and the lead to it only make sense with a wall behind them */
+  /** outlets and the leads to them only make sense with a room around them */
   wall(on) { for (const m of this.onWall || []) m.visible = on; }
+  /** numbers at the outlets */
+  number(on) { if (this.marked === on) return; this.marked = on; for (const t of this.badges || []) t.visible = on; this.st.stage.look(); }
+  /** the outlet under the pointer; its number can be grabbed through whatever stands in front of it */
+  pickSocket(ray, limit) {
+    if (!this.group.visible || !this.st.state.view.room) return null; let best = null, bd = limit;
+    for (const o of this.sockets || []) { if (this.marked) { const h = ray.intersectObject(o.badge, false)[0]; if (h) return o; } o.grab.updateWorldMatrix(true, false); const h = ray.intersectObject(o.grab, false)[0]; if (h && h.distance < bd + 0.06) { bd = h.distance; best = o; } } return best;
+  }
 
   /** from the socket down to the surface the thing stands on */
   exit(it, l, plug, F) {

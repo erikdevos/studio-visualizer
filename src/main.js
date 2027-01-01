@@ -26,7 +26,7 @@ const actions = {
   open, example: () => open(example()),
   clear() { studio.load(store.sanitize({ ...studio.state, items: [] })); studio.commit(); },
   picture() {
-    stage.sharpen(); studio.hover = 0; studio.select(0); studio.showFrame(); studio.ring.visible = false; studio.wires.update(); stage.composer.render(); studio.ring.visible = true;
+    stage.sharpen(); studio.hover = 0; studio.select(0); studio.showFrame(); studio.ring.visible = false; const marks = studio.wires.marked; studio.wires.number(false); studio.wires.update(); stage.composer.render(); studio.ring.visible = true; studio.wires.number(marks);
     stage.renderer.domElement.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-studio.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
   },
 };
@@ -46,6 +46,7 @@ if (import.meta.env.DEV) window.app = { stage, studio, store, history, clock };
 const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 'contact' };
 addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]), select, textarea')) return;
+  if (studio.walk.on) { if (e.key === ' ' && !e.repeat) { e.preventDefault(); actions.play(); } return; }
   const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), it = studio.item(studio.sel), step = e.shiftKey ? 0.05 : 0.01, turn = Math.PI / 12, range = e.target.matches('input[type=range]'), nav = !cmd && !e.altKey;
   if (k === ' ' && !cmd && !e.repeat && !e.target.matches('button, summary, a')) { e.preventDefault(); actions.play(); }
   else if (VIEW_KEYS[k] && !cmd && !e.altKey && !e.repeat) studio.setView(VIEW_KEYS[k]);
@@ -54,9 +55,11 @@ addEventListener('keydown', (e) => {
   else if (nav && (k === '+' || k === '=')) stage.controls.zoomBy(-0.22);
   else if (nav && (k === '-' || k === '_')) stage.controls.zoomBy(0.22);
   else if (nav && k === 'f' && !e.repeat) actions.fit();
+  else if (nav && k === 'g' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug) { e.preventDefault(); studio.walk.start(); }
   else if (nav && k === '?') ui.help(true);
   else if (nav && !range && k.startsWith('arrow') && (!it || studio.link) && !e.target.matches('[role=tab]')) { e.preventDefault(); stage.controls.press(e); }
-  else if (k === 'escape') { if (stage.controls.tool) stage.controls.setTool(null); else if (studio.link) studio.connect(null); else if (studio.haul) studio.haulEnd(true); else if (studio.pull) studio.pullEnd(true); else if (studio.drag) studio.end(e, true); else studio.select(0); ui.menu(false); ui.help(false); }
+  else if (k === 'escape') { if (stage.controls.tool) stage.controls.setTool(null); else if (studio.link) studio.connect(null); else if (studio.haul) studio.haulEnd(true); else if (studio.pull) studio.pullEnd(true); else if (studio.tug) studio.tugEnd(true); else if (studio.drag) studio.end(e, true); else studio.select(0); ui.menu(false); ui.help(false); }
+  else if (studio.outlet() && !cmd && (k === 'delete' || k === 'backspace')) { e.preventDefault(); studio.removeOutlet(); }
   else if (studio.wire && !cmd && (k === 'delete' || k === 'backspace')) { e.preventDefault(); studio.removeWire(); }
   else if (!it && nav && studio.deskMode && !studio.haul && (k === 'r' || k === '[' || k === ']')) studio.turnDesk(k === ']' || (k === 'r' && e.shiftKey) ? -turn : turn);
   else if (!it || cmd || studio.link) return;

@@ -3,6 +3,8 @@
 export const MAX_DESKS = 6;
 /** surface ids: tens = which desk, units = which level of that desk; -1 is the floor */
 export const PER = 10;
+/** room to walk behind desks that stand in the middle */
+export const AROUND = 1.6;
 export const ARRANGE = {
   side: { name: 'Side by side', n: 2 }, facing: { name: 'Facing, you between', n: 2 }, back: { name: 'Back to back', n: 2 },
   u: { name: 'U shape', n: 3 }, square: { name: 'Square', n: 4 },

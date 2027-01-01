@@ -7,10 +7,11 @@ import { KINDS, defaultCables } from './scene/cables.js';
 import { ARRANGE, MAX_DESKS } from './scene/plan.js';
 import { BOX, PANELS, defaultBox } from './scene/softbox.js';
 import { WALLS, COVERS, defaultWalls } from './scene/walls.js';
+import { MAX_OUTLETS, OUTLET_ON, OUTLET_Y } from './scene/outlets.js';
 
 const KEY = 'studio-planner.current', SAVED = 'studio-planner.saved';
-export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
-export const defaultRoom = () => ({ light: 0.55, walls: defaultWalls(), floor: 'oak', box: defaultBox() });
+export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', plug: 0, strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
+export const defaultRoom = () => ({ light: 0.55, spot: 'wall', outlets: [], walls: defaultWalls(), floor: 'oak', box: defaultBox() });
 export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true, contact: true }, items: [] });
 
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -21,10 +22,12 @@ const boxOf = (b) => { const d = defaultBox(), o = { ...d, on: b?.on === true, n
 const wallsOf = (M, old) => { const d = defaultWalls(); d.back.c = hexc(old, d.back.c); for (const [k, w] of Object.entries(d)) { const v = M?.[k]; if (!v || typeof v !== 'object') continue; if (Object.hasOwn(WALLS, v.t) || (v.t === 'open' && k !== 'back')) w.t = v.t; w.c = hexc(v.c, w.c); w.k = one(v.k, COVERS, w.k); w.kc = hexc(v.kc, w.kc); } return d; };
 const one = (v, set, d) => (Object.hasOwn(set, v) ? v : d);
 
+/** power outlets with a place of their own; an empty list = one outlet that places itself */
+const outletsOf = (L) => { const ids = new Set(); return (Array.isArray(L) ? L : []).slice(0, MAX_OUTLETS).flatMap((o) => { const i = o?.i | 0; if (i < 1 || i > 999 || ids.has(i) || !Object.hasOwn(OUTLET_ON, o.w)) return []; ids.add(i); return [{ i, w: o.w, a: num(o.a, -12, 12, 0), b: o.w === 'floor' ? num(o.b, -12, 12, 0) : num(o.b, ...OUTLET_Y, 0.3) }]; }); };
 /** one desk, with every value checked */
 function cleanDesk(D) {
   const d = defaultDesk(); if (!D || typeof D !== 'object') D = {};
-  d.x = num(D.x, -6, 6, 0); d.z = num(D.z, -6, 6, 0); d.r = num(D.r, -7, 7, 0);
+  d.x = num(D.x, -6, 6, 0); d.z = num(D.z, -6, 6, 0); d.r = num(D.r, -7, 7, 0); d.plug = num(D.plug, 0, 999, 0) | 0;
   d.layout = one(D.layout, LAYOUTS, d.layout); const L = LAYOUTS[d.layout];
   d.w = num(D.w, L.min[0], L.max[0], L.w); d.d = num(D.d, L.min[1], L.max[1], L.d); d.h = num(D.h, 60, 120, d.h); d.shelf = num(D.shelf, 10, 40, d.shelf); d.side = D.side === 'l' ? 'l' : 'r';
   d.mat = one(D.mat, TOPS, d.mat); d.legs = one(D.legs, LEGS, d.legs); d.color = hexc(D.color, d.color); d.legColor = hexc(D.legColor, d.legColor); d.strip = !!D.strip; d.stripColor = hexc(D.stripColor, d.stripColor); d.stripPower = num(D.stripPower, 0, 1, d.stripPower);
@@ -34,7 +37,8 @@ function cleanDesk(D) {
 export function sanitize(raw) {
   const s = empty(), M = raw?.room || {}; s.desk = cleanDesk(raw?.desk);
   s.desks = (Array.isArray(raw?.desks) ? raw.desks : []).slice(0, MAX_DESKS - 1).map(cleanDesk); s.shape = raw?.shape === 'free' ? 'free' : one(raw?.shape, ARRANGE, 'side');
-  s.room = { light: num(M.light, 0, 1, s.room.light), walls: wallsOf(M.walls, M.wall), floor: one(M.floor, FLOORS, s.room.floor), box: boxOf(M.box) };
+  s.room = { light: num(M.light, 0, 1, s.room.light), spot: M.spot === 'center' ? 'center' : 'wall', walls: wallsOf(M.walls, M.wall), floor: one(M.floor, FLOORS, s.room.floor), box: boxOf(M.box) };
+  s.room.outlets = outletsOf(M.outlets); for (const d of [s.desk, ...s.desks]) if (!s.room.outlets.some((o) => o.i === d.plug)) d.plug = 0;
   s.tempo = { bpm: Math.round(num(raw?.tempo?.bpm, ...BPM, 120)), on: raw?.tempo?.on !== false };
   for (const k in s.view) s.view[k] = raw?.view?.[k] !== false;
   const ids = new Set();
