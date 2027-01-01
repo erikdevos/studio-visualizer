@@ -6,7 +6,7 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 
 - Up to six desks, side by side, facing each other, in a U or in a square
 - 140 synths, drum machines, sequencers, mixers and pedals, all drawn in code; about half are detailed models based on product photos, the rest are simpler (see `MODELS.md`)
-- Stands, racks made for one series, and upright 19-inch racks
+- Stands, racks made for one series, and upright 19-inch racks (slim, desktop and floor-standing)
 - Cables that find their own way around the gear, and patch cables on semi-modular synths
 - Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
 - One tempo for the whole desk: steps and LEDs run along

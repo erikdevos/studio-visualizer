@@ -99,23 +99,31 @@ const pedal = (v) => /^zoom-|^behringer-[a-z]{2}\d00$/.test(v.t); // foot pedals
 // 19-inch open-frame racks (EIA-310): 1U = 44.45 mm, faceplates 482.6 mm wide. One upright surface, measured down from the top;
 // the studio leans every synth so its panel stands vertical, and cuts the faceplates around them.
 export const U = 0.04445, PLATE = 0.4826;
-const openRack = (id, name, note, { on, us, u, depth, foot }) => {
-  const H = (o) => foot + o.u * U * 1000 + 30, W = 520;
+const openRack = (id, name, note, { on, us, u, depth, foot, slim }) => {
+  const H = (o) => foot + o.u * U * 1000 + (slim ? 4 : 30), W = slim ? 486 : 520;
   add(id, {
-    name, note, on, cat: 'stand', upright: true, gear: ['synth', 'synths'], opt: { u, blanks: false, color: '#3b3e42' }, choices: { u: us }, colors: ['#3b3e42', '#1d1e20', '#8d9092', '#e9e8e3', '#b5432f'],
+    name, note, on, cat: 'stand', upright: true, slim, gear: ['synth', 'synths'], opt: { u, blanks: false, color: '#3b3e42' }, choices: { u: us }, colors: ['#3b3e42', '#1d1e20', '#8d9092', '#e9e8e3', '#b5432f'],
     holds: (v, o) => (v.mount || (v.w <= 451 && !pedal(v))) && v.u <= o.u,
-    take: (v) => { const n = us.find((x) => x >= (v.mount && u < 20 ? v.u : Math.max(u, v.u))); return n && (v.mount || (v.w <= 451 && !pedal(v))) ? { u: n } : null; },
+    take: (v) => { const n = us.find((x) => x >= (slim || (v.mount && u < 20) ? v.u : Math.max(u, v.u))); return n && (v.mount || (v.w <= 451 && !pedal(v))) ? { u: n } : null; },
     size: (o) => [W, depth, H(o)],
     build: (o) => {
-      const g = new THREE.Group(), m = std({ color: o.color, metalness: 0.25, roughness: 0.5 }), dark = std({ color: '#050505', roughness: 0.9 }), h = mm(H(o)), D = mm(depth), y0 = mm(foot), hr = o.u * U, zf = D / 2 - 0.02, zb = -D / 2 + 0.01;
-      for (const x of [-1, 1]) {
+      const g = new THREE.Group(), m = std({ color: o.color, metalness: 0.25, roughness: 0.5 }), dark = std({ color: '#050505', roughness: 0.9 }), h = mm(H(o)), D = mm(depth), y0 = mm(foot), hr = o.u * U, zf = D / 2 - (slim ? 0.025 : 0.02), zb = -D / 2 + 0.01;
+      if (slim) { // two posts of angle steel on flat feet, tied together low at the back; the gear hangs behind the posts
+        for (const x of [-1, 1]) {
+          g.add(box(0.02, h - 0.006, 0.003, m, x * 0.2325, h / 2 + 0.003, zf - 0.0015), box(0.003, h - 0.006, 0.03, m, x * 0.241, h / 2 + 0.003, zf - 0.015), box(0.03, 0.005, D, m, x * 0.2275, 0.0055, 0));
+          for (const z of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.003, 20), dark, x * 0.2275, 0.0015, z * (D / 2 - 0.014)));
+          const gusset = new THREE.Shape(); gusset.moveTo(0, 0); gusset.lineTo(-0.07, 0); gusset.lineTo(0, 0.07); gusset.closePath(); // stiffens the corner of post and foot
+          const s = mesh(new THREE.ExtrudeGeometry(gusset, { depth: 0.003, bevelEnabled: false }), m, x * 0.241 + 0.0015, 0.008, zf - 0.03); s.rotation.y = -Math.PI / 2; g.add(s);
+        }
+        g.add(box(0.455, 0.005, 0.022, m, 0, 0.0055, zb + 0.012));
+      } else for (const x of [-1, 1]) {
         for (const [z, k] of [[zf, 1], [zb, -1]]) g.add(box(0.028, h - 0.02, 0.003, m, x * 0.239, h / 2, z - k * 0.0015), box(0.003, h - 0.02, 0.042, m, x * 0.2535, h / 2, z - k * 0.021));
         for (const y of [h - 0.018, y0 - 0.012]) g.add(box(0.004, 0.034, D - 0.04, m, x * 0.2555, y, 0));
         if (o.u > 20) g.add(box(0.004, 0.034, D - 0.04, m, x * 0.2555, h / 2, 0));
         g.add(box(0.045, 0.02, D, m, x * 0.2375, foot > 60 ? 0.07 : 0.01, 0));
         if (foot > 60) for (const z of [-1, 1]) { const w = mesh(new THREE.CylinderGeometry(0.029, 0.029, 0.024, 24), dark, x * 0.2375, 0.029, z * (D / 2 - 0.035)); w.rotation.z = Math.PI / 2; g.add(w, box(0.034, 0.012, 0.034, m, x * 0.2375, 0.06, z * (D / 2 - 0.035))); }
       }
-      for (const z of [zf - 0.002, zb + 0.002]) g.add(box(0.51, 0.028, 0.004, m, 0, h - 0.015, z), box(0.51, 0.028, 0.004, m, 0, y0 - 0.015, z));
+      if (!slim) for (const z of [zf - 0.002, zb + 0.002]) g.add(box(0.51, 0.028, 0.004, m, 0, h - 0.015, z), box(0.51, 0.028, 0.004, m, 0, y0 - 0.015, z));
       const holes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0085, 0.0085, 0.001), dark, o.u * 6), M = new THREE.Matrix4(); let n = 0;
       for (let i = 0; i < o.u; i++) for (const y of [0.00635, 0.02223, 0.0381]) for (const x of [-0.2325, 0.2325]) holes.setMatrixAt(n++, M.makeTranslation(x, y0 + i * U + y, zf));
       holes.userData.noPick = true; g.add(holes);
@@ -124,6 +132,7 @@ const openRack = (id, name, note, { on, us, u, depth, foot }) => {
     },
   });
 };
+openRack('rack-slim', '19″ upright rack, slim', 'Two steel posts, only 13 cm deep', { on: ['desk'], us: [4, 6, 8, 9, 12], u: 8, depth: 130, foot: 20, slim: true });
 openRack('rack-desktop', '19″ upright rack', 'Open steel frame for on the desk', { on: ['desk', 'floor'], us: [6, 8, 9, 12, 16], u: 9, depth: 300, foot: 40 });
 openRack('rack-floor', '19″ upright rack, floor', 'Open steel frame on wheels', { on: ['floor'], us: [16, 24, 32, 42], u: 24, depth: 500, foot: 110 });
 tierProp('stand-single', 'Angled stand', 'One small synth', 200, [130, 420], 25, steps(1, 125, 0));

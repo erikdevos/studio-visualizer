@@ -250,7 +250,7 @@ export class Studio {
   /** stands this device fits in: the ones in the setup with a free place, and new ones with the options they need */
   standsFor(it) {
     const v = this.sizeUp(it), here = this.state.items.filter((s) => s.i !== it.p && REG.get(s.t).holds?.(v, s.o) && this.objs.get(s.i)?.surfaces && this.toShelf(it, s, true));
-    const rank = (r) => (r.fits?.(it.t, r.opt) ? 0 : r.upright ? (v.mount ? 1 : 5) : /^(riser|key)/.test(r.id) ? 4 : /^stand-[a-z]/.test(r.id) ? 2 : 3);
+    const rank = (r) => (r.fits?.(it.t, r.opt) ? 0 : r.upright ? (v.mount || (r.slim && v.w > 300) ? 1 : 5) : /^(riser|key)/.test(r.id) ? 4 : /^stand-[a-z]/.test(r.id) ? 2 : 3);
     const fresh = [...REG.values()].filter((r) => r.take).map((r) => ({ reg: r, o: r.take(v), made: !!r.fits?.(it.t, r.opt) })).filter((x) => x.o).sort((a, b) => rank(a.reg) - rank(b.reg));
     return { here, fresh };
   }
