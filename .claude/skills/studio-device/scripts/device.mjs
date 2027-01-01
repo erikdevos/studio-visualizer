@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // The gear list from the command line.
+//   node device.mjs start <words>    find, and start the clock for a new device
+//   node device.mjs clock            time and context used since start, against the budget (the other commands print it too)
 //   node device.mjs find <words>     which devices match, and how good their model is
 //   node device.mjs put <file.json>  add entries to catalog.json, or change fields of existing ones
 //   node device.mjs check [<id> …]   what the app makes of an entry, and what is missing (no id: the whole list)
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,18 +23,35 @@ const faults = (x) => [
 /** the same layout as the file already has, so a change shows up as small as possible */
 const text = (v) => (Array.isArray(v) ? `[${v.map(text).join(', ')}]` : v && typeof v === 'object' ? `{${Object.entries(v).map(([k, q]) => `${text(k)}: ${text(q)}`).join(', ')}}` : JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 
-if (cmd === 'put') {
+// The budget for one device. The JUNO-106 took 16 minutes and 284k of context, which was far too much.
+const TIME = 10, ROOM = 100, SESSION = process.env.CLAUDE_CODE_SESSION_ID || '', CLOCK = join(tmpdir(), `studio-device-${SESSION || 'clock'}.json`);
+/** size of the conversation in thousands of tokens, from the log Claude Code keeps; null when it can't be read */
+const context = () => {
+  try {
+    const dir = join(homedir(), '.claude/projects'), log = SESSION && readdirSync(dir).map((d) => join(dir, d, `${SESSION}.jsonl`)).find((p) => existsSync(p)); if (!log) return null;
+    for (const line of readFileSync(log, 'utf8').split('\n').reverse()) { if (!line.includes('"usage"')) continue; const x = JSON.parse(line), u = !x.isSidechain && x.message?.usage, n = u && (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); if (n) return Math.round(n / 1000); }
+  } catch { /* another version may keep its log elsewhere: then only the time counts */ } return null;
+};
+const meter = () => {
+  if (!existsSync(CLOCK)) return console.log('\nClock: not running (device.mjs start <words>)'); const was = JSON.parse(readFileSync(CLOCK, 'utf8')), min = (Date.now() - was.at) / 60000, now = context(), more = now === null || was.context === null ? null : now - was.context;
+  const used = Math.max(min / TIME, more === null ? 0 : more / ROOM), say = used >= 1 ? 'STOP: no new research or refinements. Fix only what breaks the app or the silhouette, then finish' : used >= 0.7 ? 'nearly used up: start finishing' : 'on track';
+  console.log(`\nClock: ${min.toFixed(1)} of ${TIME} min${more === null ? '' : more < 0 ? ` · context ${now}k (compacted since start)` : ` · context +${more}k of ${ROOM}k (now ${now}k)`} · ${say}`);
+};
+if (cmd === 'start') writeFileSync(CLOCK, JSON.stringify({ at: Date.now(), context: context() }));
+
+if (cmd === 'clock') meter();
+else if (cmd === 'put') {
   const fresh = [JSON.parse(readFileSync(args[0], 'utf8'))].flat(), bad = [];
   for (const x of fresh) { const i = list.findIndex((y) => y.id === x.id), q = { ...list[i], ...x }, f = faults(q); if (f.length) { bad.push(`${x.id}: ${f.join('; ')}`); continue; } if (i >= 0) { list[i] = q; console.log(`changed  ${x.id}`); } else { const last = list.findLastIndex((y) => y.brand === x.brand && y.family === x.family); list.splice(last < 0 ? list.length : last + 1, 0, q); console.log(`added    ${x.id}`); } }
-  if (bad.length) { console.error(`Nothing written:\n  ${bad.join('\n  ')}`); process.exit(1); } writeFileSync(FILE, `${text(list)}\n`);
-} else if (cmd === 'find' || cmd === 'check') {
+  if (bad.length) { console.error(`Nothing written:\n  ${bad.join('\n  ')}`); process.exit(1); } writeFileSync(FILE, `${text(list)}\n`); meter();
+} else if (cmd === 'start' || cmd === 'find' || cmd === 'check') {
   // the app's own code is loaded through Vite, so this always tells what the app really does
   const { createServer } = await import('vite'), server = await createServer({ root: ROOT, server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
   let wrong = 0;
   try {
     const load = (f) => server.ssrLoadModule(f), { DEVICES } = await load('/src/models/devices.js'), { seriesOf } = await load('/src/data/series.js'), rough = read('src/models/devices.js');
     const model = ({ id }) => (!DEVICES[id] ? 'generated' : new RegExp(`\\((\\s*)'${id}'`).test(rough) ? 'rough' : 'detailed');
-    if (cmd === 'find') {
+    if (cmd !== 'check') {
       const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, ''), hits = list.filter((x) => args.every((a) => flat(`${x.brand} ${x.name} ${x.id} ${x.type} ${x.family} ${seriesOf(x)}`).includes(flat(a))));
       for (const x of hits) console.log(`${x.id}\n    ${x.brand} ${x.name} · ${x.category} · heading "${seriesOf(x)}" · model: ${model(x)} · versions: ${Object.keys(DEVICES[x.id]?.colors || {}).join(', ') || 'one'}`);
       if (!hits.length) console.log('Nothing found: it is not in the list yet.');
@@ -57,5 +77,6 @@ if (cmd === 'put') {
       for (const s of docs) console.log(`✗ ${s}`); wrong += docs.length; console.log(wrong ? `\n${wrong} to fix` : `\nAll good (${ids.length} checked)`);
     }
   } finally { await server.close(); }
+  meter();
   process.exit(wrong ? 1 : 0);
-} else { console.log('Use: device.mjs find <words> | put <file.json> | check [<id> …]'); process.exit(1); }
+} else { console.log('Use: device.mjs start <words> | clock | find <words> | put <file.json> | check [<id> …]'); process.exit(1); }

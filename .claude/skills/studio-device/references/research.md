@@ -2,7 +2,7 @@
 
 ## Where to look
 
-Best first. Use two sources when something looks odd.
+Best first, and stop at the first good one. Look for a second source only when a size can't be right.
 
 | Needed | Good sources |
 | --- | --- |
@@ -12,7 +12,7 @@ Best first. Use two sources when something looks odd.
 | Vintage gear | scans of the owner's manual and service notes on archive.org, Wikimedia Commons (straight front photos), soundgas.com (large photos from every side, the back included), then vintagesynth.com, Audiofanzine, Reverb |
 | Limited editions | matrixsynth.com and synthtopia.com news posts from the release year |
 
-Send several searches at once, for example size, back panel, and limited editions. Use extended search when the normal one comes back thin.
+Send several searches at once, for example size, back panel, and limited editions. One round is normally enough. Use extended search only for the second and last round.
 
 - Manuals and retailers sometimes swap depth and height, or give the size of the box. Check against a photo: width ÷
   depth in millimetres should match the panel in a straight photo.
@@ -42,7 +42,8 @@ it and say so.
 - The published depth of a case with a sloping panel can be the length of that panel, not the space it takes on the desk
   (Moog Mother-32 and DFAM: 133 mm published, 141 mm measured). Check it in a side photo.
 - Official height usually includes feet and knobs. The model needs the case itself: front edge and rear edge. Read those
-  from a side photo, with the known depth as the ruler.
+  from a side photo, with the known depth as the ruler. No side photo at hand? Judge them by eye from an angled one and call
+  it an estimate; don't search on or calculate it.
 - No official size: measure from a straight photo against something known, such as a 6.3 mm socket, a DIN socket (about
   15 mm), full-size keys (one octave is about 165 mm) or a relative with the same case. Leave `verified` out, so the app
   says "About".
@@ -55,7 +56,7 @@ Choose the largest straight-on photo. Open the picture itself in a browser tab, 
 
 - `ruler(zoom, x, y)`: shows the photo enlarged from that point, with a grid numbered in photo pixels. Take a screenshot
   and read positions straight from the grid.
-- Go over the panel in overlapping parts. Note the corners of the panel first, then rows of controls: rows nearly always
+- Go over the panel in at most four parts, all in one `browser_batch`. Note the corners of the panel first, then rows of controls: rows nearly always
   share one y, so read it once.
 - mm per pixel = real width ÷ width in pixels. Check it with the depth. If the two differ by more than about 2%, the
   photo is not straight; find another one or correct for it per axis.

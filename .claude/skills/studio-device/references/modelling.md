@@ -2,15 +2,16 @@
 
 Contents: [shape of an entry](#shape-of-an-entry) · [case](#case) · [panel](#panel) · [controls](#controls) · [lights](#lights) · [back and sides](#back-and-sides) · [versions](#versions) · [unusual shapes](#unusual-shapes) · [traps](#traps)
 
-Everything is in millimetres. `src/models/kit.js` has the building blocks; its comments are the full reference.
+Everything is in millimetres. `src/models/kit.js` has the building blocks; its comments are the full reference. It is
+long: `grep -n` for the function you need and read only those lines.
 
-Good files to learn from:
+Good examples. Pick one and read only the entry that looks most like yours:
 
 | For | Read |
 | --- | --- |
 | Keyboard with many versions | `microkorgs.js` |
 | Family that shares a case, photo coordinates, helpers | `electribes.js` |
-| Large vintage keyboard with sliders | `vintage.js` |
+| Large vintage keyboard with sliders | `juno106.js`, `vintage.js` |
 | Flat box with everything on top, mixer sockets | `volcamix.js` |
 | No normal case at all | `theremins.js` |
 | Patch bay | `replicas.js` |
@@ -125,6 +126,7 @@ edition is one line. Choose `sw` so that the dots can be told apart. Up to seven
 - **A closed part over a hole hides it**: a nut is a solid disc, so draw the black hole on top of it, not under it.
 - Values in `cached(key, …)` are shared by all devices: give every shape its own key, with its sizes in it.
 - The rear drawing is mirrored by `sockets()`, but a drawing of your own is not.
+- Parts added to `solid` inside an `opt.backs` drawing don't show. Put relief on the back in `opt.solid`.
 - White letters disappear on a light version, so let the print colour come from the palette.
 - Check text on the real screen size: below about 1.7 mm it turns into a grey line. That is fine for a table of
   parameters, not for a label.
