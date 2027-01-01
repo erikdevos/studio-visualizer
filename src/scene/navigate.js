@@ -4,14 +4,14 @@ import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0), CLICK = 4;
 const MIN = 0.14; // closest distance to what is under the pointer
-const POLAR = [0.012, Math.PI * 0.62]; // straight from above to a little from below
+const POLAR = [0.012, Math.PI * 0.62, Math.PI * 0.86]; // straight from above to a little from below, or nearly straight from below where there is no floor
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Navigator {
   /** hit(x, y) gives the point on gear or desk at a place on the screen, or null */
   constructor(camera, el) {
     this.camera = camera; this.el = el; this.target = new THREE.Vector3(0, 0.8, 0); this.enabled = true;
-    this.far = 6; /* largest distance to the point looked at */ this.tool = null; this.scroll = 'zoom'; // what a left drag does everywhere; what two fingers on a trackpad do
+    this.free = false; /* no floor to stay above */ this.far = 6; /* largest distance to the point looked at */ this.tool = null; this.scroll = 'zoom'; // what a left drag does everywhere; what two fingers on a trackpad do
     this.hit = () => null; this.interrupt = () => {}; this.onChange = () => {}; this.onStart = () => {}; this.onMode = () => {}; this.onPivot = () => {}; this.middle = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     this.box = new THREE.Box3(new THREE.Vector3(-1.6, 0, -0.9), new THREE.Vector3(1.6, 1.8, 1.4));
     this.pivot = new THREE.Vector3(); this.turn = [0, 0]; this.slide = new THREE.Vector3(); this.zoom = { left: 0, at: new THREE.Vector3() };
@@ -35,7 +35,7 @@ export class Navigator {
 
   shift(v) { this.camera.position.add(v); this.target.add(v); }
   orbit(yaw, pitch) {
-    const c = this.camera, v = c.position.clone().sub(this.target), polar = Math.acos(clampN(v.y / v.length(), -1, 1)), a = clampN(polar + pitch, ...POLAR) - polar;
+    const c = this.camera, v = c.position.clone().sub(this.target), polar = Math.acos(clampN(v.y / v.length(), -1, 1)), a = clampN(polar + pitch, POLAR[0], POLAR[this.free ? 2 : 1]) - polar;
     const q = new THREE.Quaternion().setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(this.axis(0), a)); for (const p of [c.position, this.target]) p.sub(this.pivot).applyQuaternion(q).add(this.pivot);
   }
   scale(f, at) {
@@ -46,7 +46,7 @@ export class Navigator {
   /** never lose the desk, and stay above the floor */
   limit() {
     const t = this.target, p = this.camera.position, d = t.clone().clamp(this.box.min, this.box.max).sub(t); if (d.lengthSq()) this.shift(d);
-    if (p.y < 0.06) this.shift(new THREE.Vector3(0, 0.06 - p.y, 0));
+    if (p.y < 0.06 && !this.free) this.shift(new THREE.Vector3(0, 0.06 - p.y, 0));
   }
 
   // ------------------------------------------------------------ gestures

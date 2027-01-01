@@ -46,18 +46,24 @@ export class Walk {
     this.was = { p: cam.position.clone(), t: C.target.clone(), fov: cam.fov }; s.flight = null; C.halt(); C.keys.clear(); this.walls = this.solids(); this.held.clear(); this.fingers.clear(); this.v.set(0, 0);
     let at = null; for (const k of [1.1, 0.65, 1.7, 2.3]) { const p = toRoom(d, 0, d.d / 200 + k), q = this.clear(...p); if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.02) { at = q; break; } } at = at || this.clear(...toRoom(d, 0, d.d / 200 + 1)) || toRoom(d, 0, d.d / 200 + 1);
     const to = toRoom(d, ...mid); this.at = at; this.y = EYE; this.yaw = Math.atan2(at[0] - to[0], at[1] - to[1]); this.pitch = -0.42; this.last = 0;
-    this.on = true; s.walker = this; cam.fov = FOV; document.body.append(this.pad); this.pad.focus({ preventScroll: true }); this.onToggle(true); s.ceiling.visible = s.roomOn; this.grab(); s.touch();
+    this.fly = s.adrift; this.on = true; s.walker = this; cam.fov = FOV; document.body.append(this.pad); this.pad.focus({ preventScroll: true }); this.onToggle(true); this.grab(); s.touch();
   }
   stop() {
-    if (!this.on) return; const s = this.st.stage, C = s.controls; this.on = false; s.walker = null; if (this.locked) document.exitPointerLock(); this.pad.remove(); s.ceiling.visible = false; s.camera.fov = this.was.fov; s.camera.position.copy(this.was.p); C.target.copy(this.was.t); this.onToggle(false); C.dirty = true; C.update(); s.touch();
+    if (!this.on) return; const s = this.st.stage, C = s.controls; this.on = false; s.walker = null; if (this.locked) document.exitPointerLock(); this.pad.remove(); s.camera.fov = this.was.fov; s.camera.position.copy(this.was.p); C.target.copy(this.was.t); this.onToggle(false); C.dirty = true; C.update(); s.touch();
+  }
+  /** in outer space you go where you look, also up and down, and over the desks */
+  drift(dt) {
+    if (!this.v.x && !this.v.y) return; const c = Math.cos(this.yaw), q = Math.sin(this.yaw), a = Math.cos(this.pitch), R = this.st.stage.rect, lim = (v, a, b) => Math.min(b, Math.max(a, v)), f = this.v.y * a, x = lim(this.at[0] + (this.v.x * c - f * q) * dt, R.l, R.r), z = lim(this.at[1] - (this.v.x * q + f * c) * dt, R.b, R.f);
+    const y = lim(this.y + this.v.y * Math.sin(this.pitch) * dt, -2.2, 4.5), OVER = 1.95, UNDER = -0.3, to = this.clear(x, z), open = to && Math.hypot(to[0] - x, to[1] - z) < 1e-3;
+    if (open || y >= OVER || y <= UNDER) { this.at = [x, z]; this.y = y; } else if (this.y >= OVER || this.y <= UNDER) { this.at = [x, z]; } else { if (to) this.at = to; this.y = y; }
   }
   /** one frame */
   step(now) {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000), h = (k) => (this.held.has(k) ? 1 : 0), s = this.st.stage, cam = s.camera; this.last = now; let x = h('right') - h('left'), z = h('up') - h('down');
     for (const f of this.fingers.values()) if (f.walk) { x += (f.x - f.x0) / 60; z -= (f.y - f.y0) / 60; } const l = Math.hypot(x, z), v = h('fast') ? FAST : PACE; if (l > 1) { x /= l; z /= l; }
     this.v.lerp(new THREE.Vector2(x * v, z * v), 1 - Math.exp(-dt * 11)); if (this.v.length() < 0.004) this.v.set(0, 0);
-    if (this.v.x || this.v.y) { const c = Math.cos(this.yaw), q = Math.sin(this.yaw), to = this.clear(this.at[0] + (this.v.x * c - this.v.y * q) * dt, this.at[1] - (this.v.x * q + this.v.y * c) * dt); if (to) this.at = to; }
-    const eye = h('low') ? LOW : EYE; this.y += (eye - this.y) * (1 - Math.exp(-dt * 10)); if (Math.abs(eye - this.y) < 0.001) this.y = eye;
+    if (this.fly) { this.drift(dt); } else if (this.v.x || this.v.y) { const c = Math.cos(this.yaw), q = Math.sin(this.yaw), to = this.clear(this.at[0] + (this.v.x * c - this.v.y * q) * dt, this.at[1] - (this.v.x * q + this.v.y * c) * dt); if (to) this.at = to; }
+    if (!this.fly) { const eye = h('low') ? LOW : EYE; this.y += (eye - this.y) * (1 - Math.exp(-dt * 10)); if (Math.abs(eye - this.y) < 0.001) this.y = eye; }
     const sig = [...this.at, this.y, this.yaw, this.pitch].map((n) => n.toFixed(4)).join(); if (sig === this.sig && cam.position.y === this.y) return; this.sig = sig;
     cam.position.set(this.at[0], this.y, this.at[1]); cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); cam.updateMatrixWorld(); s.controls.target.copy(cam.position).add(new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion)); s.controls.onChange();
   }

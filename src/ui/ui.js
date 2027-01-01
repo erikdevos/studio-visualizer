@@ -11,7 +11,9 @@ import { thumb } from './thumbs.js';
 import { KINDS, MIDI_COLORS, AUDIO_COLORS, linksOf, powerType } from '../scene/cables.js';
 import { MAX_OUTLETS, OUTLET_ON, limits } from '../scene/outlets.js';
 import { SIZES } from '../models/rugs.js';
-import { BOX, PANELS as BOXES, TEMPS, kelvin } from '../scene/softbox.js';
+import { SIZES as ROOMS, ROOM, WIDE } from '../scene/room.js';
+import { SKIES } from '../scene/cosmos.js';
+import { BOX, LOW, PANELS as BOXES, TEMPS, kelvin } from '../scene/softbox.js';
 
 const h = (tag, p = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -33,7 +35,7 @@ export function mountUI(studio, history, actions, clock) {
   let tab = 'gear', fit = 0 /* the stand the gear list is narrowed down to */, roomOn = true, lightAt = 0, q = '', side = 'back', filter = 'mine', brand = '', series = '', mine = new Set(MINE);
   try { const m = JSON.parse(localStorage.getItem('studio-planner.mine')); if (Array.isArray(m)) mine = new Set(m); } catch { /* keep the default list */ }
   const commit = () => studio.commit();
-  const liveDesk = () => { studio.rebuildDesk(true); if (studio.crowded) toast(`${studio.crowded} ${studio.crowded > 1 ? 'items don\'t' : 'item doesn\'t'} fit on the desk any more. Go bigger, or remove something.`); else document.querySelector('.toast')?.remove(); };
+  const liveDesk = (on = 'on the desk') => { studio.rebuildDesk(true); if (studio.crowded) toast(`${studio.crowded} ${studio.crowded > 1 ? 'items don\'t' : 'item doesn\'t'} fit ${on} any more. Go bigger, or remove something.`); else document.querySelector('.toast')?.remove(); };
 
   // ---- toast
   let tt; const toast = (msg) => { document.querySelector('.toast')?.remove(); const t = h('div', { className: 'toast', role: 'status' }, msg); document.body.append(t); clearTimeout(tt); tt = setTimeout(() => t.remove(), 3200); };
@@ -81,7 +83,7 @@ export function mountUI(studio, history, actions, clock) {
   const FILTERS = [['mine', 'My gear'], ['all', 'Everything'], ['synth', 'Synths'], ['drum', 'Drums'], ['sequencer', 'Sequencers'], ['pedal', 'Pedals'], ['other', 'Samplers, FX']];
   /** softboxes above the desks */
   const ceiling = () => {
-    const b = S().room.box, live = () => studio.setRoom(), pct = (v) => `${Math.round(v * 100)}%`, on = h('div'), temps = h('div');
+    const b = S().room.box, live = () => studio.setRoom(), pct = (v) => `${Math.round(v * 100)}%`, on = h('div'), temps = h('div'), r = S().room, top = r.ceil ? Math.min(BOX.height[1], Math.floor((r.h / 100 - LOW) * 20 + 1e-6) * 5) : BOX.height[1];
     const white = () => temps.replaceChildren(seg('c3', Object.entries(TEMPS).map(([k, l]) => [+k, l, `<span class="sw" style="background:#${kelvin(+k).getHexString()}"></span>`]), b.temp, (k) => { b.temp = k; live(); commit(); draw(); }));
     const draw = () => {
       on.replaceChildren(); if (!b.on) return; white();
@@ -89,7 +91,7 @@ export function mountUI(studio, history, actions, clock) {
         slider('Hard to soft shadows', BOX.soft, b.soft, (v) => (v < 0.2 ? 'Hard' : v < 0.5 ? 'Medium' : v < 0.8 ? 'Soft' : 'Very soft'), (v) => { b.soft = v; live(); }, commit, 0.05),
         slider('Brightness', BOX.power, b.power, pct, (v) => { b.power = v; live(); }, commit, 0.05), temps,
         slider('Colour of the light', BOX.temp, b.temp, (v) => `${v} K`, (v) => { b.temp = v; live(); }, () => { white(); commit(); }, 100),
-        slider('Panel size', BOX.size, b.size, (v) => `${v} × ${v} cm`, (v) => { b.size = v; live(); }, commit, 10), slider('Height above the floor', BOX.height, b.height, ' cm', (v) => { b.height = v; live(); }, commit, 5));
+        slider('Panel size', BOX.size, b.size, (v) => `${v} × ${v} cm`, (v) => { b.size = v; live(); }, commit, 10), top > BOX.height[0] ? slider('Height above the floor', [BOX.height[0], top], Math.min(top, b.height), ' cm', (v) => { b.height = v; live(); }, commit, 5) : h('p', { className: 'hint', style: 'margin:14px 0 0' }, `Hangs at ${top} cm, as high as this ceiling allows.`));
     };
     draw(); return [h('h2', {}, 'Softbox on the ceiling'), seg('c2', [[false, 'Off'], [true, 'On']], b.on, (v) => { b.on = v; live(); commit(); draw(); }), on];
   };
@@ -98,14 +100,14 @@ export function mountUI(studio, history, actions, clock) {
   const hidden = () => ((roomOn = S().view.room) ? [] : [h('div', { className: 'hint', style: 'margin-bottom:14px' }, 'The walls and floor are hidden at the moment.', h('button', { type: 'button', className: 'opt', style: 'width:100%;margin-top:7px', onclick: () => studio.setView('room', true) }, 'Show walls and floor'))]);
   /** a ready-made look; undo brings the old one back */
   const mood = (m) => {
-    const r = S().room; r.light = m.light; r.floor = m.floor; Object.keys(SIDES).forEach((k, n) => { r.walls[k] = { ...m.walls[n] }; }); Object.assign(r.box, { on: !!m.box }, m.box);
+    const r = S().room, was = r.size, sky = r.sky; r.light = m.light; if (m.walls) { r.floor = m.floor; Object.keys(SIDES).forEach((k, n) => { r.walls[k] = { ...m.walls[n] }; }); } Object.assign(r.box, { on: !!m.box }, m.box);
     for (const d of studio.plans) { d.strip = !!m.strip; if (m.strip) [d.stripColor, d.stripPower] = m.strip; }
-    S().view.room = true; studio.showView(); studio.rebuildDesk(true); commit(); sync(); show(); toast(`${m.name}. Undo brings your own look back.`);
+    if (m.room) Object.assign(r, m.room); else if (WIDE.includes(r.size)) r.size = 'fit'; S().view.room = true; studio.showView(); studio.rebuildDesk(true); commit(); sync(); show(); toast(`${m.name}. Undo brings your own look back.`); if ((was !== r.size && (m.room || was === 'space')) || (m.room && sky !== r.sky)) actions.view('angle');
   };
   const PANELS = {
     desk: () => {
       const d = D(), L = LAYOUTS[d.layout], out = [];
-      out.push(...deskSet(), h('h2', {}, many() ? 'Desks in the room' : 'Place in the room'), seg('c2 lays', [['wall', 'Against the wall', SPOT.wall], ['center', 'Centred in the room', SPOT.center]], S().room.spot, (k) => { S().room.spot = k; liveDesk(); commit(); actions.view('angle'); }), h('h2', {}, many() ? `Desk ${studio.at + 1}` : 'Layout'), seg('c2 lays', Object.entries(LAYOUTS).map(([k, v]) => [k, v.name, `<svg viewBox="0 0 46 26" fill="none" stroke="currentColor" stroke-width="1.6">${LAY[k]}</svg>`]), d.layout, (k) => { Object.assign(d, { layout: k, w: LAYOUTS[k].w, d: LAYOUTS[k].d }); liveDesk(); commit(); show(); seeAll(); }));
+      out.push(...deskSet(), ...(WIDE.includes(S().room.size) ? [] : [h('h2', {}, many() ? 'Desks in the room' : 'Place in the room'), seg('c2 lays', [['wall', 'Against the wall', SPOT.wall], ['center', 'Centred in the room', SPOT.center]], S().room.spot, (k) => { S().room.spot = k; liveDesk(); commit(); S().room.size === 'own' ? actions.room() : actions.view('angle'); })]), h('h2', {}, many() ? `Desk ${studio.at + 1}` : 'Layout'), seg('c2 lays', Object.entries(LAYOUTS).map(([k, v]) => [k, v.name, `<svg viewBox="0 0 46 26" fill="none" stroke="currentColor" stroke-width="1.6">${LAY[k]}</svg>`]), d.layout, (k) => { Object.assign(d, { layout: k, w: LAYOUTS[k].w, d: LAYOUTS[k].d }); liveDesk(); commit(); show(); seeAll(); }));
       if (d.layout === 'corner') out.push(h('h2', {}, 'Corner on the'), seg('c2', [['l', 'Left'], ['r', 'Right']], d.side, (k) => { d.side = k; liveDesk(); commit(); }));
       out.push(slider('Width', [L.min[0], L.max[0]], d.w, ' cm', (v) => { d.w = v; liveDesk(); }, commit), slider('Depth', [L.min[1], L.max[1]], d.d, ' cm', (v) => { d.d = v; liveDesk(); }, commit), slider('Height', [60, 120], d.h, ' cm', (v) => { d.h = v; liveDesk(); }, commit));
       if (d.layout === 'tier') out.push(slider('Shelf height', [10, 40], d.shelf, ' cm', (v) => { d.shelf = v; liveDesk(); }, commit));
@@ -118,14 +120,36 @@ export function mountUI(studio, history, actions, clock) {
     },
     // ---- the room
     mood: () => {
-      return [h('p', { className: 'hint' }, 'Sets the daylight, walls, floor, LED strip and softbox together. Your gear and lamps stay as they are.'), h('div', { className: 'opts c2' }, Object.values(MOODS).map((m) => h('button', { type: 'button', className: 'opt mood', onclick: () => mood(m) }, h('span', { className: 'sw', style: `background:linear-gradient(135deg, ${m.sw[0]} 50%, ${m.sw[1]} 50%)` }), m.name)))];
+      return [h('p', { className: 'hint' }, WIDE.includes(S().room.size) ? `You are in ${S().room.size === 'space' ? 'outer' : 'an open'} space now. The other moods bring the walls back. ` : '', 'Sets the daylight, walls, floor, LED strip and softbox together. Your gear and lamps stay as they are.'), h('div', { className: 'opts c2' }, Object.values(MOODS).map((m) => h('button', { type: 'button', className: 'opt mood', onclick: () => mood(m) }, h('span', { className: 'sw', style: `background:linear-gradient(135deg, ${m.sw[0]} 50%, ${m.sw[1]} 50%)` }), m.name)))];
+    },
+    size: () => {
+      const r = S().room, out = hidden(), sp = studio.space(), cm = (v) => Math.round(v * 100), m = (v) => `${(v / 100).toFixed(1)} m`, live = () => liveDesk('in the room'), done = () => { commit(); show(); };
+      out.push(h('h2', {}, 'Size of the room'), seg('c1', Object.entries(ROOMS), r.size, (k) => { if (k === 'own' && !r.w) { const q = studio.space(); r.w = Math.round(cm(q.W ?? 5) / 10) * 10; r.d = Math.round(cm(q.D ?? 4) / 10) * 10; } r.size = k; live(); done(); k === 'own' ? actions.room() : seeAll(); }));
+      if (sp.size === 'space') {
+        const sky = (k, s) => `<span class="sw" style="background:${s.hole ? `radial-gradient(circle, #000 34%, #ffe9dc 40%, ${s.rim} 58%, #0a0610 88%)` : `linear-gradient(135deg, ${s.clouds[1]}, ${s.clouds[0]} 55%, ${s.clouds[2]})`}"></span>`;
+        return [...out, h('p', { className: 'hint', style: 'margin-top:12px' }, 'No floor, no walls, no power outlets: your desk just floats. Your room is kept for when you come back.'), h('h2', {}, 'Sky'), seg('c2', Object.entries(SKIES).map(([k, s]) => [k, s.name, sky(k, s)]), r.sky, (k) => { r.sky = k; studio.setRoom(); commit(); }),
+          slider('Starlight on your desk', [0, 1], r.light, (v) => `${Math.round(v * 100)}%`, (v) => { r.light = lightAt = v; day.value = v; studio.setRoom(); }, commit, 0.01), h('p', { className: 'hint', style: 'margin:14px 0 7px' }, 'Turn the view to look all around, also from below.'), h('button', { type: 'button', className: 'opt', style: 'width:100%', onclick: () => studio.walk.start() }, 'Float around (G)')];
+      }
+      if (sp.size === 'open') out.push(h('p', { className: 'hint', style: 'margin-top:12px' }, 'A floor without an end and no walls. Your wall colours are kept for when you go back.'));
+      if (sp.size === 'fit') out.push(h('p', { className: 'hint', style: 'margin-top:12px' }, `The walls stand around your desks and move along with them. Now ${sp.W.toFixed(1)} × ${sp.D.toFixed(1)} m.`));
+      if (sp.size === 'own') {
+        const area = h('p', { className: 'hint', style: 'margin:12px 0 0' }), say = () => { const q = studio.space(); area.textContent = `${q.W.toFixed(1)} × ${q.D.toFixed(1)} m is ${(q.W * q.D).toFixed(1)} m². It can't get smaller than your desks need.`; }, lo = sp.min.map((v) => Math.min(1200, Math.ceil(cm(v) / 10 - 1e-6) * 10)), side = (n, k) => slider(n, [Math.max(ROOM[k][0], lo[k === 'w' ? 0 : 1]), ROOM[k][1]], cm(k === 'w' ? sp.W : sp.D), m, (v) => { r[k] = v; live(); say(); }, done, 10);
+        say(); out.push(side('Width', 'w'), side('Depth', 'd'), area); const [a, b] = sp.slack.map(cm), off = cm(sp.off);
+        if (b - a >= 10) out.push(slider('Desks sideways', [a, b], off, (v) => (Math.abs(v) < 3 ? 'In the middle' : `${Math.abs(Math.round(v))} cm ${v < 0 ? 'left' : 'right'}`), (v) => { r.x = Math.abs(v) < 3 ? 0 : v; live(); return r.x; }, done));
+        const gone = Object.keys(SIDES).filter((k) => r.walls[k].t === 'open'), names = gone.map((k) => SIDES[k].toLowerCase());
+        if (gone.length) out.push(h('p', { className: 'hint', style: 'margin:14px 0 7px' }, `No wall yet on the ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} side.`), h('button', { type: 'button', className: 'opt', style: 'width:100%', onclick: () => { for (const k of gone) Object.assign(r.walls[k], r.walls.back); live(); done(); } }, 'Add the missing walls'));
+        out.push(h('button', { type: 'button', className: 'opt', style: 'width:100%;margin-top:7px', onclick: () => actions.room() }, 'See the whole room'));
+      }
+      out.push(h('h2', {}, 'Ceiling'), seg('c2', [[true, 'Ceiling'], [false, 'No ceiling']], r.ceil, (v) => { r.ceil = v; studio.setRoom(); done(); }));
+      if (r.ceil) out.push(slider('Ceiling height', ROOM.h, r.h, m, (v) => { r.h = v; studio.setRoom(); }, commit, 5)); out.push(h('p', { className: 'hint', style: 'margin:12px 0 0' }, r.ceil ? 'You see the ceiling from below. Press G to walk around under it.' : 'Nothing above you, also when you walk around.'));
+      return out;
     },
     light: () => {
       const r = S().room; lightAt = r.light;
-      return [h('h2', {}, 'Daylight'), slider('Brightness', [0, 1], r.light, (v) => (v < 0.05 ? 'Night' : `${Math.round(v * 100)}%`), (v) => { r.light = lightAt = v; day.value = v; studio.setRoom(); }, commit, 0.01), ...ceiling(), h('p', { className: 'hint', style: 'margin:22px 0 0' }, 'Lamps and the LED strip belong to a desk. You find them under Desk & gear.')];
+      return [h('h2', {}, r.size === 'space' ? 'Starlight' : 'Daylight'), slider('Brightness', [0, 1], r.light, (v) => (v < 0.05 ? 'Night' : `${Math.round(v * 100)}%`), (v) => { r.light = lightAt = v; day.value = v; studio.setRoom(); }, commit, 0.01), ...ceiling(), h('p', { className: 'hint', style: 'margin:22px 0 0' }, 'Lamps and the LED strip belong to a desk. You find them under Desk & gear.')];
     },
     walls: () => {
-      const r = S().room, live = () => studio.setRoom(), out = hidden();
+      const r = S().room, live = () => studio.setRoom(), out = hidden(); if (WIDE.includes(r.size)) return [...out, h('p', { className: 'hint' }, `You are in ${r.size === 'space' ? 'outer' : 'an open'} space, which has no walls.`), h('button', { type: 'button', className: 'opt', style: 'width:100%', onclick: () => { r.size = 'fit'; liveDesk('in the room'); commit(); show(); } }, 'Put the walls back')];
       const on = h('div'), walls = r.walls, draw = () => {
         const w = walls[side], T = WALLS[w.t], K = COVERS[w.k]; on.replaceChildren(h('div', { className: 'gap' }, seg('c2', [...(side === 'back' ? [] : [['open', 'No wall']]), ...Object.entries(WALLS).map(([k, v]) => [k, v.name, `<span class="sw" style="background:${v.colors[0]}"></span>`])], w.t, (k) => { w.t = k; if (WALLS[k]) w.c = WALLS[k].colors[0]; live(); commit(); draw(); })));
         if (!T) return; on.append(h('div', { className: 'gap' }, swatches('Wall colour', T.colors, w.c, (c, end) => { w.c = c; live(); end && commit(); }, true, T.names)),
@@ -136,7 +160,7 @@ export function mountUI(studio, history, actions, clock) {
       draw(); out.push(seg('c4', Object.entries(SIDES), side, (k) => { side = k; draw(); }), on);
       return out;
     },
-    floor: () => { const r = S().room; return [...hidden(), h('h2', {}, 'Floor'), seg('c3', Object.entries(FLOORS).map(([k, v]) => [k, { oak: 'Oak', grey: 'Grey', dark: 'Dark' }[k], `<span class="sw" style="background:${v[0]}"></span>`]), r.floor, (k) => { r.floor = k; studio.setRoom(); commit(); }), h('h2', {}, 'Carpets'), h('p', { className: 'hint' }, 'Click one to lay it under the desk. Click a carpet in the room to select it, then drag it where you like.'), cards(props('rug'))]; },
+    floor: () => { const r = S().room; return [...hidden(), h('h2', {}, 'Floor'), r.size === 'space' ? h('p', { className: 'hint' }, 'There is no floor in outer space. Carpets do fly, though.') : seg('c3', Object.entries(FLOORS).map(([k, v]) => [k, { oak: 'Oak', grey: 'Grey', dark: 'Dark' }[k], `<span class="sw" style="background:${v[0]}"></span>`]), r.floor, (k) => { r.floor = k; studio.setRoom(); commit(); }), h('h2', {}, 'Carpets'), h('p', { className: 'hint' }, 'Click one to lay it under the desk. Click a carpet in the room to select it, then drag it where you like.'), cards(props('rug'))]; },
     // ---- the desk
     gear: () => {
       const S0 = fit && studio.item(fit), only = S0 ? studio.fitting(fit)?.types : null; if (!only) fit = 0;
@@ -186,11 +210,11 @@ export function mountUI(studio, history, actions, clock) {
   /** what is plugged in where, once the cables are up to date */
   const plugged = (i) => { if (studio.wires.dirty && studio.desk) studio.wires.update(); return studio.wires.plugged?.get(i); };
   const whatOn = (i) => { const p = plugged(i); if (!p) return 'Nothing plugged in'; const d = p.desks.map((n) => n + 1); return `${many() ? `Desk ${d.length > 1 ? `${d.slice(0, -1).join(', ')} and ${d.at(-1)}` : d[0]}, ` : ''}${p.plugs} plug${p.plugs === 1 ? '' : 's'}, ${p.len.toFixed(1)} m of cable${p.link ? `, and ${p.link.toFixed(1)} m between the desks` : ''}`; };
-  const whereIs = (o) => (S().room.walls[o.w]?.t === 'open' ? `${OUTLET_ON[o.w]}: no wall there now` : o.w === 'floor' ? 'In the floor' : `${OUTLET_ON[o.w]}, ${Math.round((studio.wires.sockets?.find((x) => x.i === o.i)?.b ?? o.b) * 100)} cm high`);
+  const whereIs = (o) => (o.w !== 'floor' && !studio.stage.rect.on[o.w] ? `${OUTLET_ON[o.w]}: no wall there now` : o.w === 'floor' ? 'In the floor' : `${OUTLET_ON[o.w]}, ${Math.round((studio.wires.sockets?.find((x) => x.i === o.i)?.b ?? o.b) * 100)} cm high`);
   const outletList = () => {
     const L = S().room.outlets, full = L.length >= MAX_OUTLETS, out = [h('h2', {}, 'Power outlets')], btn = (l, f, off) => h('button', { type: 'button', className: 'opt', disabled: !!off, onclick: f }, l);
-    if (!S().cables.power) return [...out, h('p', { className: 'hint' }, 'Turn on Power above to place outlets.')]; if (!S().view.room) return [...out, h('p', { className: 'hint' }, 'Outlets belong to the room, which is hidden now.'), btn('Show the room', () => studio.setView('room', true))];
-    plugged(0); out.push(h('p', { className: 'hint' }, L.length ? 'Drag a numbered outlet along the walls or over the floor.' : 'One outlet places itself behind the desk. Drag number 1 to where yours is, or add more.'));
+    if (!S().cables.power) return [...out, h('p', { className: 'hint' }, 'Turn on Power above to place outlets.')]; if (!S().view.room) return [...out, h('p', { className: 'hint' }, 'Outlets belong to the room, which is hidden now.'), btn('Show the room', () => studio.setView('room', true))]; if (S().room.size === 'space') return [...out, h('p', { className: 'hint' }, 'Nothing to plug into in outer space: the power lead of each desk just drifts off. Your outlets are kept for when you come back to a room.')];
+    plugged(0); out.push(h('p', { className: 'hint' }, L.length ? 'Drag a numbered outlet along the walls or over the floor.' : `One outlet places itself ${studio.stage.rect.on.back ? 'behind' : 'under'} the desk. Drag number 1 to where yours is, or add more.`));
     const rows = L.length ? L : (studio.wires.sockets || []).map((o) => ({ ...o, i: 0 }));
     out.push(h('div', { className: 'outlets' }, rows.map((o) => h('button', { type: 'button', className: 'opt', 'aria-pressed': String(studio.sock === (o.i || -1)), onclick: () => studio.pickSock(o.i || -1) }, h('b', {}, String(o.i || 1)), h('span', {}, whereIs(o), h('small', {}, whatOn(o.i)))))));
     out.push(h('div', { className: 'opts c2', style: 'margin-top:7px' }, btn(full ? `${MAX_OUTLETS} is the most` : 'Add an outlet', () => { studio.addOutlet(); show(); }, full), btn('Place automatically', () => { for (const d of studio.plans) d.plug = 0; S().room.outlets = []; studio.sock = 0; studio.wires.mark(); studio.stage.touch(); commit(); inspect(null); }, !L.length)));
@@ -208,7 +232,7 @@ export function mountUI(studio, history, actions, clock) {
   }
   const SECTIONS = {
     desk: ['Desk & gear', [['desk', 'Desk', '#dc4a35'], ['gear', 'Gear', '#e87a33'], ['stands', 'Stands', '#eda43a'], ['lights', 'Lamps', '#ecd05a'], ['sound', 'Sound', '#f3efdf'], ['cables', 'Cables', '#8fbab4']]],
-    room: ['Room & light', [['mood', 'Mood', '#c98a9b'], ['light', 'Light', '#ecd05a'], ['walls', 'Walls', '#b9805f'], ['floor', 'Floor', '#8f9fb8']]],
+    room: ['Room & light', [['mood', 'Mood', '#c98a9b'], ['size', 'Size', '#9db07a'], ['light', 'Light', '#ecd05a'], ['walls', 'Walls', '#b9805f'], ['floor', 'Floor', '#8f9fb8']]],
   };
   const last = { desk: 'gear', room: 'mood' }, steps = h('div', { className: 'steps', role: 'tablist' }); let section = '';
   const open = (k) => { studio.connect(null); tab = k; show(true); };
@@ -357,8 +381,8 @@ export function mountUI(studio, history, actions, clock) {
   const touch = matchMedia('(pointer: coarse)').matches, keyHint = (k, l) => h('span', {}, h('kbd', {}, k), l);
   const hud = h('div', { className: 'walkhud' }, touch ? [h('span', {}, 'Left thumb walks, right thumb looks')] : [keyHint('W A S D', 'walk'), keyHint('Drag', 'look'), keyHint('Shift', 'faster'), keyHint('C', 'crouch')], h('button', { type: 'button', onclick: () => studio.walk.stop() }, touch ? 'Stop' : 'Stop (Esc)'));
   studio.walk.onLock = (on) => { const k = hud.querySelectorAll('kbd')[1]; if (k) k.textContent = on ? 'Mouse' : 'Drag'; }; // some browsers don't hand over the mouse
-  studio.walk.onToggle = (on) => { document.body.classList.toggle('walking', on); studio.wires.number(!on && tab === 'cables'); on ? document.body.append(hud) : hud.remove(); inset(); };
+  studio.walk.onToggle = (on) => { if (on) { const f = studio.walk.fly; hud.classList.toggle('fly', f); const w = hud.querySelector('span'); if (touch) w.textContent = f ? 'Left thumb floats, right thumb looks' : 'Left thumb walks, right thumb looks'; else w.lastChild.textContent = f ? 'float where you look' : 'walk'; } document.body.classList.toggle('walking', on); studio.wires.number(!on && tab === 'cables'); on ? document.body.append(hud) : hud.remove(); inset(); };
   studio.on.select = inspect; studio.on.desk = () => { if (section === 'desk' && tab !== 'cables') show(); }; studio.on.wire = wirePanel; studio.on.link = () => wirePanel(); studio.on.linked = (ok) => { if (!ok) toast('Those two are already connected.'); if (tab === 'cables') show(); }; studio.on.nolink = () => toast('Cables go between devices, speakers, a laptop or headphones.'); studio.on.drag = (v) => { document.body.classList.toggle('dragging', v); if (!v) inspect(studio.item(studio.sel)); }; studio.on.tight = (n) => toast(`${n} ${n > 1 ? 'devices have' : 'device has'} no free spot on the desk now. Undo brings the rack back.`); studio.on.full = () => toast('No room there, so it went back.');
   const sync = () => { undo.disabled = !history.undoStack.length; redo.disabled = !history.redoStack.length; const n = S().items.filter((x) => REG.get(x.t).cat === 'device').length; count.textContent = `${n} ${n === 1 ? 'device' : 'devices'}`; day.value = S().room.light; showTempo(); showEyes(); };
-  return { sync, beat, show, toast, menu, help, refreshCards: () => { if (tab === 'cables' || (tab === 'gear' && fit) || ((tab === 'walls' || tab === 'floor') && roomOn !== S().view.room) || (tab === 'light' && lightAt !== S().room.light)) show(); else if (tab !== 'desk') for (const c of body.querySelectorAll('.card')) { const id = c.querySelector('canvas').dataset.id, on = S().items.some((x) => x.t === id), l = c.querySelector('.lit'); if (on && !l) c.append(h('span', { className: 'lit', title: 'In your setup' })); if (!on) l?.remove(); } }, inspect: () => inspect(studio.item(studio.sel)) };
+  return { sync, beat, show, toast, menu, help, refreshCards: () => { if (tab === 'cables' || (tab === 'gear' && fit) || ((tab === 'walls' || tab === 'floor') && roomOn !== S().view.room) || (tab === 'size' && roomOn !== S().view.room) || (tab === 'light' && lightAt !== S().room.light)) show(); else if (tab !== 'desk') for (const c of body.querySelectorAll('.card')) { const id = c.querySelector('canvas').dataset.id, on = S().items.some((x) => x.t === id), l = c.querySelector('.lit'); if (on && !l) c.append(h('span', { className: 'lit', title: 'In your setup' })); if (!on) l?.remove(); } }, inspect: () => inspect(studio.item(studio.sel)) };
 }

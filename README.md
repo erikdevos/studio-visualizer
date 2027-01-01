@@ -9,6 +9,8 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 - Stands, racks made for one series, and upright 19-inch racks (slim, desktop and floor-standing). Stands snap to the width of their gear, a rack shows what still fits in it, and devices swap places when you drop one on another
 - Cables that find their own way around the gear, and patch cables on semi-modular synths
 - Up to four walls in plaster, brick, concrete or wood slats, with curtains, foam, fabric panels or diffusers, and one-click moods
+- A room that fits your desks, has the size you set (2 to 12 metres), or is an open space without walls; ceiling from 2.1 to 5 metres, or none
+- Outer space: the desk floats between a planet, drifting rocks and stars, with three skies, and you can float around it. Or a dark version next to a black hole
 - Power outlets where yours are, with the length of cable each one needs
 - Walk through your studio at eye height (press G)
 - Lamps, LED strips, softboxes on the ceiling, and classic studio carpets
@@ -27,6 +29,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 
 ## Where things live
 
+- `TODO.md`: features planned for later.
 - `MODELS.md`: checklist of the models that are still rough.
 - `src/data/series.js`: the series a device belongs to, for the headings and filters of the gear list.
 - `src/models/polys.js`: Behringer Poly D, DeepMind 12 and DeepMind 12D.
@@ -41,13 +44,16 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - Display switches (`state.view`, `setView()` in `studio.js`): `cables` hides the cables without changing them, `patch` hides the patch cables on semi-modular synths, `lit` turns off everything that glows on gear, `tags` hides the name tags `room` the walls and floor and `contact` the contact shadows. A material joins in through `follow()` in `clock.js`.
 - `src/models/props.js`: stands, racks made for one series (Volca, Behringer Mini, Behringer desktop, Eurorack format) with spacers, upright 19-inch racks, speakers, lamps, extras. Each stand says which gear it holds (`holds`, `take`); `standsFor()` and `putIn()` in `studio.js` use that for the choices in a device's panel. Gear with `mount: true` (the 2600) has its own rack plate.
 - `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
+- `src/scene/room.js`: `space()` works out the room from `state.room` (`size`: fit, own or open; `w`, `d` and `h` in cm, 0 = as big as the desks need; `x` = desks left or right of the middle; `ceil`) and the desks in it. An open space fades into the backdrop (`fading()` in `stage.js`).
+- `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
+- `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
 - `src/scene/contact.js`: contact shadows where things meet, worked out from the depth of the picture (`state.view.contact`).
 - `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
 - `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
 - `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
 - `src/scene/cables.js`: automatic and hand-drawn cables, and how they find their way around the gear. Points placed by dragging a cable are kept per cable in `cables.via`.
 - `src/scene/patch.js`: patch cables on semi-modular synths, for show only. `src/models/patches.js` lists which sockets are connected, by socket label; a synth in that list gets its own "Patch cables" switch.
-- `src/studio.js`: placing, dragging, collisions. `snug()` and `squeeze()` keep a stand as wide as its gear needs, `swap()` trades two devices, `fitting()` lists what still fits in a stand, and `backLine()` puts the desks against the wall or in the middle (`state.room.spot`). `src/store.js`: saving, undo, share links.
+- `src/studio.js`: placing, dragging, collisions. `snug()` and `squeeze()` keep a stand as wide as its gear needs, `swap()` trades two devices, `fitting()` lists what still fits in a stand, and `space()` gives the room around the desks, against the wall or in the middle (`state.room.spot`). `src/store.js`: saving, undo, share links.
 
 Setups are saved in the browser's local storage. A share link holds the whole setup in the part after `#`, which browsers don't send to the server.
 

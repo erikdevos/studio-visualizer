@@ -264,18 +264,20 @@ export class Cables {
       const lx = V().copy(o.p).applyMatrix4(F.inv).x; if (o.w === 'back' && this.walled(F) && Math.abs(lx) < F.W / 2 - 0.05) return { how: 'hang', x: lx, len: 0.5 + Math.abs(lx) * 0.6 };
       if (under(F, o)) return { how: 'down', len: 0.6 + Math.abs(lx) }; let best = null; for (const s of [1, -1]) { const q = leave(F, s), w = way(q.p, foot(o)), len = w.len + F.W / 2 + 0.7 + (s < 0 ? 0.15 : 0); if (!best || len < best.len - 1e-6) best = { how: 'floor', ...q, pts: w.pts, len }; } return best;
     };
-    if (own.length && st.state.cables.power) this.sockets = own.map((o) => locate(o, R)).filter(Boolean);
-    else if (links.length) { const near = this.walled(front), c = V(near ? Math.min(0.5, front.W * 0.28) : front.W / 2 - 0.1, 0, front.zBack).applyMatrix4(front.mat); this.sockets = [locate({ i: 0, w: 'back', a: c.x, b: 0.3 }, R)]; }
-    const all = this.sockets.length ? this.sockets : links.length ? [{ ...locate({ i: 0, w: 'back', a: 0, b: 0.3 }, R), lost: true }] : [];
+    /** the outlet that places itself: on the back wall, or under the desk when there is no wall */
+    const home = (x) => locate(R.on.back ? { i: 0, w: 'back', a: x, b: 0.3 } : (({ x, z }) => ({ i: 0, w: 'floor', a: x, b: z }))(V(0.15, 0, front.zBack + 0.3).applyMatrix4(front.mat)), R);
+    const loose = st.adrift; if (loose) this.sockets = []; else if (own.length && st.state.cables.power) this.sockets = own.map((o) => locate(o, R)).filter(Boolean);
+    else if (links.length) { const near = this.walled(front), c = V(near ? Math.min(0.5, front.W * 0.28) : front.W / 2 - 0.1, 0, front.zBack).applyMatrix4(front.mat); this.sockets = [home(c.x)]; }
+    const all = this.sockets.length ? this.sockets : links.length ? [{ ...home(0), lost: true }] : [];
     // every desk goes to the outlet you chose, or to the nearest one; desks on the same outlet share it through the strip of the closest desk
-    const groups = all.map((o) => ({ o, list: [] })); if (groups.length) for (const F of D) if (per[F.n].length) { const g = groups.find((q) => q.o.i && q.o.i === F.plan.plug) || (groups.length < 2 ? groups[0] : groups.map((q) => [plan(F, q.o).len, q]).sort((a, c) => a[0] - c[0])[0][1]); g.list.push(F); }
+    const groups = loose ? D.map((F) => ({ o: { lost: true }, list: per[F.n].length ? [F] : [] })) : all.map((o) => ({ o, list: [] })); if (groups.length && !loose) for (const F of D) if (per[F.n].length) { const g = groups.find((q) => q.o.i && q.o.i === F.plan.plug) || (groups.length < 2 ? groups[0] : groups.map((q) => [plan(F, q.o).len, q]).sort((a, c) => a[0] - c[0])[0][1]); g.list.push(F); }
     for (const { o, list: desks } of groups) {
       const key = `wall:${o.i}`; let socket = null; if (!o.lost) { // the outlet itself
         socket = new THREE.Group(); socket.position.copy(o.p); socket.quaternion.setFromUnitVectors(V(0, 0, 1), o.n); b.add(socket); this.onWall.push(socket); mesh(socket, GEO.box, MAT.strip, 0, 0, 0, [0.082, 0.082, 0.008]); mesh(socket, GEO.outlet, MAT.hole, 0, 0, 0.0045).rotation.x = Math.PI / 2;
         const grab = mesh(socket, GEO.box, MAT.hole, 0, 0, 0.03, [0.15, 0.15, 0.09]); grab.visible = false; o.grab = grab; if (st.sock === (o.i || -1)) mesh(socket, GEO.box, MAT.hi, 0, 0, 0, [0.1, 0.1, 0.02]).castShadow = false;
         const t = badge(String(o.i || 1), st.sock === (o.i || -1)); t.position.set(0, o.w === 'floor' ? 0 : 0.11, o.w === 'floor' ? 0.17 : 0.03); t.visible = this.marked; socket.add(t); o.badge = t; this.badges.push(t);
       }
-      if (!desks.length) continue; const routes = new Map(desks.map((F) => [F, plan(F, o)])), root = !o.i ? front : desks.reduce((a, F) => (routes.get(F).len < routes.get(a).len - 1e-3 ? F : a)), subs = desks.filter((F) => F !== root);
+      if (!desks.length) continue; const routes = new Map(loose ? [] : desks.map((F) => [F, plan(F, o)])), root = loose ? desks[0] : !o.i ? front : desks.reduce((a, F) => (routes.get(F).len < routes.get(a).len - 1e-3 ? F : a)), subs = desks.filter((F) => F !== root);
       if (socket) mesh(socket, GEO.iec, MAT.black, 0, 0, 0.02); let feeds = [];
       for (const F of [...subs, root]) {
         const g = new THREE.Group(); g.applyMatrix4(F.mat); b.add(g); const add = (...a) => mesh(g, ...a), wx = (l) => (l.from ? V().setFromMatrixPosition(l.from.mat).applyMatrix4(F.inv).x : X(l.a, F));
@@ -292,6 +294,7 @@ export class Cables {
         const F = l.from, o = l.out, xa = Math.min(F.tail[0] + 0.1, F.W / 2 - 0.12), c = this.cross(F, xa, root, null, r, 0), xb = Math.min(root.W / 2 - 0.12, Math.max(0.12 - root.W / 2, o.x + (c.side || 0) * 0.2)), low = root.y0 - root.under;
         lead(`strip:${F.n}`, [...start(F, xa), ...this.cross(F, xa, root, xb, r, 0), ...this.world(root, [V(xb, low - 0.01, root.zBack - 0.014), V((xb + o.x) / 2, Math.min(low, o.y) - 0.07, root.zBack + 0.1), V(o.x, o.y - 0.05, o.z - 0.012), V(o.x, o.y - 0.012, o.z), o.clone()])]);
       }
+      if (loose) { this.dangle(root, r, used, mesh, b); continue; }
       if (o.lost) continue; const F = root, go = routes.get(root) || plan(root, o), info = { desks: desks.map((d) => d.n).sort((a, c) => a - c), root: root.n, plugs: desks.reduce((n, d) => n + per[d.n].length, 0), len: 0 }; this.plugged.set(o.i, info);
       if (go.how === 'hang') { // hangs straight down between desk and wall
         const [e, y] = F.tail, P = [...this.world(F, [V(e - 0.01, y + 0.014, F.zBack + 0.17), V(e + 0.03, y - 0.01, F.zBack + 0.165), V((e + go.x) / 2 + 0.03, F.y0 - F.under - 0.13, F.zBack + 0.08)]), ...plugIn(o, r, F.y0 - F.under - 0.1)], sig = P.map((p) => p.toArray().map((v) => v.toFixed(3)).join()).join(';'); let q = this.leads.get(key); used.add(key);
@@ -303,6 +306,14 @@ export class Cables {
       } info.len = this.leads.get(key).len; info.link = subs.reduce((n, d) => n + (this.leads.get(`strip:${d.n}`)?.len || 0), 0);
     }
     for (const [k, o] of this.leads) if (!used.has(k)) { o.geo.dispose(); this.leads.delete(k); } this.wall(st.state.view.room);
+  }
+  /** outer space has no outlets: the lead of desk F drifts off and ends in a loose plug */
+  dangle(F, r, used, mesh, b) {
+    const key = `loose:${F.n}`, [e, y] = F.tail, z = F.zBack, x = F.W / 2, q = F.n % 2 ? 0.1 : 0; used.add(key);
+    const P = this.world(F, [V(e - 0.01, y + 0.014, z + 0.17), V(e + 0.03, y - 0.01, z + 0.165), V(e + 0.14, y - 0.16, z + 0.02), V(x * 0.55 + e * 0.45, y - 0.4, z - 0.16), V(x - 0.02, y - 0.3 - q, z - 0.3), V(x + 0.1, y - 0.06, z - 0.16), V(x + 0.02, y - 0.02, z + 0.04), V(x + 0.05, y - 0.24, z + 0.12), V(x + 0.28, y - 0.34 + q, z + 0.06), V(x + 0.46, y - 0.16, z + 0.14), V(x + 0.52, y + 0.03, z + 0.24)]);
+    const sig = P.map((p) => p.toArray().map((v) => v.toFixed(3)).join()).join(';'), c = new THREE.CatmullRomCurve3(P, false, 'centripetal'); let o = this.leads.get(key); if (o?.sig !== sig) { o?.geo.dispose(); o = { sig, len: c.getLength(), geo: new THREE.TubeGeometry(c, 240, r, 9) }; this.leads.set(key, o); }
+    const m = new THREE.Mesh(o.geo, MAT.black), plug = new THREE.Group(); m.castShadow = true; plug.position.copy(P.at(-1)); plug.quaternion.setFromUnitVectors(UP, c.getTangent(1)); b.add(m, plug);
+    mesh(plug, GEO.power, MAT.black, 0, 0.004, 0, [1.3, 1.6, 1.3]); mesh(plug, GEO.outlet, MAT.black, 0, 0.03, 0, [0.95, 19, 0.95]); for (const s of [-1, 1]) mesh(plug, GEO.power, MAT.hole, s * 0.0095, 0.058, 0, [0.58, 1.2, 0.58]); this.onWall.push(m, plug);
   }
   /** the two back corners of a pair of desks that are closest together: which end of each, and how far apart */
   corners(A, B) { let best = null; for (const p of [-1, 1]) for (const q of [-1, 1]) { const a = V(p * A.W / 2, 0, A.zBack).applyMatrix4(A.mat), b = V(q * B.W / 2, 0, B.zBack).applyMatrix4(B.mat), gap = a.distanceTo(b), d = gap + 1e-3 * (a.x + b.x); if (!best || d < best.d - 1e-6) best = { p, q, d, gap }; } return best; }
@@ -318,6 +329,7 @@ export class Cables {
     const za = A.zBack - 0.028 + off, zb = B.zBack - 0.028 + off, ca = cx(A, p), cb = cx(B, q), ha = A.y0 - 0.05, hb = B.y0 - 0.05, sag = (d) => 0.02 + 0.035 * d, P = [];
     const along = (F, x, c, h, z) => (Math.abs(x - c) > 0.16 ? [at(F, x + (c - x) * 0.5, h - sag(Math.abs(x - c)), z)] : []); P.push(...along(A, xa, ca, ha, za), at(A, ca, ha, za)); const e = P.at(-1), g = at(B, cb, hb, zb);
     if (gap < NEAR) { if (gap > 0.16) { const m = e.clone().lerp(g, 0.5); m.y = Math.min(ha, hb) - 0.03 - 0.07 * gap; P.push(m); } }
+    else if (this.st.adrift) { const m = (k, up) => { const v = e.clone().lerp(g, k); v.y += up; return v; }; P.push(m(0.22, -0.13), m(0.5, -0.02), m(0.78, -0.15)); } // no floor to lie on
     else { const fa = at(A, ca + p * 0.24, r * 2, za + 0.12), fb = at(B, cb + q * 0.24, r * 2, zb + 0.12); P.push(at(A, ca, 0.13, za), at(A, ca + p * 0.1, r * 2, za + 0.01), fa, fb, at(B, cb + q * 0.1, r * 2, zb + 0.01), at(B, cb, 0.13, zb)); }
     P.push(g, ...along(B, xb, cb, hb, zb)); for (const v of P) v.done = true; return P;
   }

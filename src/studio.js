@@ -10,6 +10,7 @@ import { Highlight, TINT } from './scene/highlight.js';
 import * as plan from './scene/plan.js';
 import { MAX_OUTLETS, aim, limits } from './scene/outlets.js';
 import { Walk } from './scene/walk.js';
+import { space } from './scene/room.js';
 import { LAYOUTS } from './scene/desk.js';
 
 const { PER } = plan;
@@ -47,7 +48,7 @@ export class Studio {
   // ------------------------------------------------------------ state <-> scene
   load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.sock = 0; this.tug = null; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
   /** what is drawn: cables, and the lights and screens of the gear */
-  showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); LIT.value = +v.lit; this.stage.touch(); }
+  showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); this.stage.controls.free = this.stage.adrift; this.stage.controls.dirty = true; LIT.value = +v.lit; this.stage.touch(); }
   /** what casts the soft shadow when the room is hidden: [x, z, width, depth, turn, blur, strength] */
   footing() {
     const low = this.desks.flatMap((D) => D.surfaces[0].rects.map(([a, b, c, d]) => [...plan.toRoom(D.plan, (a + b) / 2, (c + d) / 2), b - a, d - c, D.plan.r, 0.42, 0.8]));
@@ -77,8 +78,10 @@ export class Studio {
   /** the desk to work on: new gear lands here and the Desk panel shows its settings */
   setAt(n) { if (n < 0 || n === this.at || !this.desks[n]) return; this.at = n; this.showDesk(); this.emit('desk'); }
 
-  /** the line the back wall stands behind: close to the desks, or well away from them when they stand in the middle of the room */
-  backLine() { const P = this.plans, w = plan.wallLine(P); return this.state.room.spot === 'center' ? Math.min(w, plan.extent(P).z0 - plan.AROUND) : w; }
+  /** floating in outer space: no floor, no walls and nothing to plug into */
+  get adrift() { return this.state.room.size === 'space'; }
+  /** the room around the desks as they stand now */
+  space() { return space(this.state.room, plan.extent(this.plans), plan.wallLine(this.plans)); }
 
   rebuildDesk(settle = true) {
     const S = this.state, P = this.plans, old = this.desks; this.frame.removeFromParent(); for (const o of this.objs.values()) o.group.removeFromParent(); this.crowded = 0;
@@ -102,7 +105,7 @@ export class Studio {
   stand(d) { const { x, z, r } = d.plan; d.group.position.set(x, 0, z); d.group.rotation.y = r; d.group.updateMatrixWorld(true); d.mat = d.group.matrixWorld.clone(); d.inv = d.mat.clone().invert(); }
   /** the floor around the desks, and what stands in the way there */
   around() {
-    const P = this.plans, e = plan.extent(P), zb = this.backLine(); this.floor.rects = [[Math.min(-2.6, e.x0 - 1.7), Math.max(2.6, e.x1 + 1.7), zb - 0.05, Math.max(zb + 3, e.z1 + 1.6)]];
+    const sp = this.space(), [l, r, f] = sp.free; this.floor.rects = [[l, r, sp.zBack - 0.05, f]];
     this.floor.low = this.desks.flatMap((d) => plan.quads(d.plan).map((q) => Object.assign([], { q, 4: d.H - 0.035 })));
   }
   addStrip(d, k, lights) {
@@ -112,8 +115,11 @@ export class Studio {
     const n = lights || (d.W > 1.5 ? 3 : 2), k3 = lights ? 1.4 : 1; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(k.stripColor, 0.5 * k3 * k.stripPower, 2.4, 1.3); l.position.set((-0.5 + (i + 0.5) / n) * w, y + 0.012, z - 0.055); d.group.add(l); }
   }
   setRoom() {
-    const P = this.plans, e = plan.extent(P), zb = this.backLine(), C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.setRoom(this.state.room); this.stage.fit(zb, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
-    if (this.state.room.outlets.length) this.wires.mark(); C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9); this.showDesk();
+    const P = this.plans, e = plan.extent(P), sp = this.space(), zb = sp.zBack, C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.setRoom(this.state.room); this.stage.fit(sp, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
+    if (this.state.room.outlets.length) this.wires.mark(); C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9);
+    if (sp.size === 'own') { const { l, r, b, f } = sp.rect; C.box.min.set(l, 0, b); C.box.max.set(r, Math.max(2.1, sp.h), f); C.far = Math.max(C.far, Math.min(26, Math.hypot(sp.W, sp.D) * 1.9)); } // you can look into every corner of a room you sized yourself
+    if (this.void !== this.adrift) { this.void = this.adrift; this.sock = 0; this.wires.mark(); } C.free = this.stage.adrift; C.dirty = true; if (C.free) C.box.min.y = -0.6;
+    this.showDesk();
   }
   // ------------------------------------------------------------ several desks
   /** line around the top of the desk being worked on, while the Desk panel is open */
@@ -163,7 +169,7 @@ export class Studio {
   haulMove(e) {
     const H = this.haul; if (!H.live) { if (Math.hypot(e.clientX - H.x0, e.clientY - H.y0) < 5) return; H.live = true; document.body.classList.add('dragging'); }
     const p = this.cast(e.clientX, e.clientY).intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -H.y), new THREE.Vector3()); if (!p) return; const c = (v) => Math.round(Math.min(5.5, Math.max(-5.5, v)) * 100) / 100, P = this.plans;
-    H.d.plan.x = c(p.x + H.off[0]); H.d.plan.z = c(p.z + H.off[1]); if (!e.altKey) plan.snap(P, this.at); H.bad = plan.blocked(P, this.at); this.stand(H.d); const w = this.backLine(); if (w < this.stage.zBack) this.stage.fit(w, plan.extent(P), false); this.showDesk(H.bad); this.wires.mark();
+    H.d.plan.x = c(p.x + H.off[0]); H.d.plan.z = c(p.z + H.off[1]); if (!e.altKey) plan.snap(P, this.at); H.bad = plan.blocked(P, this.at); this.stand(H.d); const sp = this.space(); if (sp.zBack < this.stage.zBack) this.stage.fit(sp, plan.extent(P), false); this.showDesk(H.bad); this.wires.mark();
   }
   haulEnd(cancel) {
     const H = this.haul; if (!H) return; this.haul = null; this.stage.controls.enabled = true; document.body.classList.remove('dragging'); if (!H.live) return; const P = this.plans;
@@ -496,9 +502,10 @@ export class Studio {
   outlet(i = this.sock) { return this.state.room.outlets.find((o) => o.i === i); }
   pickSock(i) { if (i && this.sock !== i) { this.select(0); this.pickWire('', false); } this.sock = i; this.wires.mark(); this.stage.touch(); this.emit('select', null); }
   /** give the automatic outlet a place of its own, so it can be changed */
-  ownOutlets() { const L = this.state.room.outlets; if (!L.length) { const o = this.wires.sockets?.[0]; L.push({ i: 1, w: 'back', a: rd(o?.a ?? 0), b: o?.b ?? 0.3 }); if (this.sock === -1) this.sock = 1; } return L; }
+  ownOutlets() { const L = this.state.room.outlets; if (!L.length) { const o = this.wires.sockets?.[0]; L.push({ i: 1, w: o?.w ?? 'back', a: rd(o?.a ?? 0), b: rd(o?.b ?? 0.3) }); if (this.sock === -1) this.sock = 1; } return L; }
   addOutlet() {
-    const L = this.ownOutlets(); if (L.length >= MAX_OUTLETS) return; const [[lo, hi]] = limits('back', this.stage.rect), taken = (a) => L.some((o) => o.w === 'back' && Math.abs(o.a - a) < 0.25), from = L.filter((o) => o.w === 'back').at(-1)?.a ?? 0; let a = from; for (let k = 1; k < 60 && taken(a); k++) { const q = from + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5; if (q >= lo && q <= hi) a = q; }
+    const L = this.ownOutlets(); if (L.length >= MAX_OUTLETS) return; if (!this.stage.rect.on.back) { const d = this.desk.plan, n = L.filter((o) => o.w === 'floor').length, i = Math.max(...L.map((o) => o.i)) + 1; L.push({ i, w: 'floor', a: rd(d.x + (n % 2 ? 0.4 : -0.4) * Math.ceil(n / 2)), b: rd(d.z + d.d / 200 + 0.5) }); this.pickSock(i); this.commit(); return; } // no walls: in the floor, in front of the desk
+    const [[lo, hi]] = limits('back', this.stage.rect), taken = (a) => L.some((o) => o.w === 'back' && Math.abs(o.a - a) < 0.25), from = L.filter((o) => o.w === 'back').at(-1)?.a ?? 0; let a = from; for (let k = 1; k < 60 && taken(a); k++) { const q = from + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5; if (q >= lo && q <= hi) a = q; }
     const i = Math.max(...L.map((o) => o.i)) + 1; L.push({ i, w: 'back', a: rd(a), b: 0.3 }); this.pickSock(i); this.commit();
   }
   removeOutlet(i = this.sock) { const r = this.state.room; r.outlets = r.outlets.filter((o) => o.i !== i); for (const d of this.plans) if (d.plug === i) d.plug = 0; this.sock = 0; this.wires.mark(); this.stage.touch(); this.commit(); this.emit('select', null); }

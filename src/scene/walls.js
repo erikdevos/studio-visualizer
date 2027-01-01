@@ -75,11 +75,14 @@ const wallMat = () => {
 };
 
 // ---- what hangs on the walls
-export const TALL = 4.5;
-const RAIL = 2.85;
-function curtain(w, color, g) {
+/** height of the walls when there is no ceiling */
+export const TALL = 4.52;
+/** how high the curtain rail hangs: below the ceiling, whatever its height */
+const railAt = (h) => (h === TALL ? 2.85 : h >= 3.3 ? h - 0.45 : Math.min(2.85, h - 0.05));
+function curtain(w, color, g, H) {
+  const RAIL = railAt(H);
   const nx = Math.ceil(w / 0.0115), ny = 12, P = [], C = [], I = [], at = (x, y) => {
-    const ph = (x / 0.135 + 0.55 * Math.sin(x * 2.3 + 1) + 0.35 * Math.sin(x * 5.9)) * Math.PI * 2 + 0.35 * Math.sin(x * 3.1 + y * 1.4), top = step(2.55, RAIL, y), a = (0.05 + 0.014 * Math.sin(x * 4.7 + 2)) * (1 - 0.45 * top), f = 0.5 + 0.5 * Math.sin(ph);
+    const ph = (x / 0.135 + 0.55 * Math.sin(x * 2.3 + 1) + 0.35 * Math.sin(x * 5.9)) * Math.PI * 2 + 0.35 * Math.sin(x * 3.1 + y * 1.4), top = step(RAIL - 0.3, RAIL, y), a = (0.05 + 0.014 * Math.sin(x * 4.7 + 2)) * (1 - 0.45 * top), f = 0.5 + 0.5 * Math.sin(ph);
     return [0.07 + (Math.pow(f, 0.8) - 0.5) * a * 1.6 + 0.006 * Math.sin(y * 2.1 + x * 7), f];
   };
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = (i / nx - 0.5) * w, y = 0.012 + (j / ny) * (RAIL - 0.012), [z, f] = at(x, y), s = 0.16 + 0.84 * Math.pow(f, 1.1); P.push(x, y, z); C.push(s, s, s); if (i < nx && j < ny) { const k = j * (nx + 1) + i; I.push(k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1); } }
@@ -112,18 +115,18 @@ export class Walls {
     this.group = new THREE.Group(); scene.add(this.group); const white = new THREE.MeshStandardMaterial({ color: '#e8e6df', roughness: 0.6 }); this.w = {};
     for (const k in SIDES) { const g = new THREE.Group(), wall = new THREE.Mesh(new THREE.BufferGeometry(), wallMat()), skirt = new THREE.Mesh(new THREE.BoxGeometry(1, 0.09, 0.016), white), hang = new THREE.Group(); wall.receiveShadow = skirt.receiveShadow = true; g.add(wall, skirt, hang); g.rotation.y = { back: 0, left: Math.PI / 2, right: -Math.PI / 2, front: Math.PI }[k]; this.group.add(g); this.w[k] = { g, wall, skirt, hang, on: false }; }
   }
-  /** one wall: its settings, its middle on the floor, its width, and where the desks are in front of it (middle, width) */
-  set(k, o, x, z, width, mid, span) {
-    const q = this.w[k]; q.on = o.t !== 'open'; if (!q.on) { q.g.visible = false; return; } q.g.position.set(x, 0, z);
-    if (q.width !== width) { q.width = width; const geo = new THREE.PlaneGeometry(width, TALL).translate(0, TALL / 2, 0), P = geo.attributes.position, U = geo.attributes.uv; for (let i = 0; i < 4; i++) U.setXY(i, P.getX(i), P.getY(i)); q.wall.geometry.dispose(); q.wall.geometry = geo; q.skirt.scale.x = width; q.skirt.position.set(0, 0.045, 0.008); }
+  /** one wall: its settings, whether it is there, its middle on the floor, its width and height, and where the desks are in front of it (middle, width) */
+  set(k, o, on, x, z, width, high, mid, span) {
+    const q = this.w[k]; q.on = on && o.t !== 'open'; if (!q.on) { q.g.visible = false; return; } q.g.position.set(x, 0, z);
+    if (q.width !== width || q.high !== high) { q.width = width; q.high = high; const geo = new THREE.PlaneGeometry(width, high).translate(0, high / 2, 0), P = geo.attributes.position, U = geo.attributes.uv; for (let i = 0; i < 4; i++) U.setXY(i, P.getX(i), P.getY(i)); q.wall.geometry.dispose(); q.wall.geometry = geo; q.skirt.scale.x = width; q.skirt.position.set(0, 0.045, 0.008); }
     if (q.t !== o.t) { q.t = o.t; Object.assign(q.wall.material, texture(o.t)); q.wall.material.roughness = o.t === 'slats' ? 0.6 : o.t === 'concrete' ? 0.8 : 0.95; q.wall.material.needsUpdate = true; } q.skirt.visible = o.t === 'plaster';
     const c = q.wall.material.color.set(o.c), l = new THREE.Color(o.c).getHSL({}).l, M = q.wall.material.userData.mortar.value.set('#a89f94').multiplyScalar(Math.min(1, 0.3 + l * 1.6)); M.lerp(c, step(0.68, 0.82, l)); // a light wall is painted, joints and all
-    const wide = o.k === 'curtain' ? width : Math.min(width - 0.2, span), key = [o.k, o.kc, wide.toFixed(2)].join(); q.hang.position.x = o.k === 'curtain' ? 0 : mid;
+    const wide = o.k === 'curtain' ? width : Math.min(width - 0.2, span), size = `${wide.toFixed(2)}x${o.k === 'curtain' ? railAt(high).toFixed(2) : 0}`, key = [o.k, o.kc, size].join(); q.hang.position.set(o.k === 'curtain' ? 0 : Math.max((wide - width) / 2, Math.min((width - wide) / 2, mid)), o.k === 'curtain' ? 0 : Math.min(0, high - 2.45), 0);
     if (q.key !== key) {
-      const same = q.hang.children[0] && q.key.split(',')[0] === o.k && q.key.split(',')[2] === wide.toFixed(2); q.key = key;
+      const same = q.hang.children[0] && q.key.split(',')[0] === o.k && q.key.split(',')[2] === size; q.key = key;
       if (same && o.k !== 'curtain') q.hang.children[0].material.color.set(o.kc);
       else if (same) { const m = q.hang.children[0].material; m.color.set(o.kc); m.sheenColor.set(o.kc).lerp(new THREE.Color('#fff'), 0.12).multiplyScalar(0.55); }
-      else { for (const m of [...q.hang.children]) { m.geometry.dispose(); m.material.dispose(); m.dispose?.(); m.removeFromParent(); } HANG[o.k]?.(wide, o.kc, q.hang); if (k !== 'back') q.hang.traverse((m) => { m.castShadow = false; }); }
+      else { for (const m of [...q.hang.children]) { m.geometry.dispose(); m.material.dispose(); m.dispose?.(); m.removeFromParent(); } HANG[o.k]?.(wide, o.kc, q.hang, high); if (k !== 'back') q.hang.traverse((m) => { m.castShadow = false; }); }
     }
   }
   /** a wall you look at from behind is left out, so it never hides the room; true when that changed */
@@ -141,4 +144,6 @@ export const MOODS = {
   control: { name: 'Control room', sw: ['#6e472f', '#50565c'], light: 0.34, floor: 'oak', walls: [W('slats', 1, 'fabric', 0), W('plaster', 4, 'diffuser', 1), W('plaster', 4, 'diffuser', 1), OPEN], strip: ['#ffc58a', 0.6], box: null },
   blackbox: { name: 'Black box', sw: ['#1c1c1e', '#4b4e52'], light: 0.08, floor: 'grey', walls: ['back', 'left', 'right', 'front'].map(() => W('plaster', 4, 'curtain', 0)), strip: null, box: { n: 1, power: 0.55, temp: 4300, soft: 0.8 } },
   product: { name: 'Product shoot', sw: ['#e6e2da', '#ffffff'], light: 0.42, floor: 'grey', walls: [W('brick', 1), OPEN, OPEN, OPEN], strip: null, box: { n: 2, power: 0.5, temp: 5600, soft: 1 } },
+  space: { name: 'Outer space', sw: ['#2a1a66', '#e0489f'], light: 0.5, room: { size: 'space', sky: 'nebula' }, strip: ['#a25bff', 0.9], box: null },
+  hole: { name: 'Black hole', sw: ['#08060c', '#ff6a2a'], light: 0.34, room: { size: 'space', sky: 'hole' }, strip: ['#ff5a1f', 0.7], box: null },
 };

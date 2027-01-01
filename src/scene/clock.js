@@ -6,6 +6,8 @@ export const BPM = [40, 240];
 /** 1 = the lights and screens of all gear are on, 0 = everything looks switched off */
 export const LIT = { value: 1 };
 const u = { uT: { value: 0 }, uPlay: { value: 0 }, uLit: LIT };
+/** the position in steps (uT, four to a beat) and whether it runs (uPlay), for whatever else moves along */
+export const TIME = u;
 /** let a material follow that switch. Panels: whatever glows on them turns dark; plain glowing parts: down to `rest` */
 export const follow = (m, rest = 0.02) => {
   m.onBeforeCompile = (s) => {

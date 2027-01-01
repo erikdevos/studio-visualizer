@@ -1,5 +1,6 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './ui/style.css';
+import { Box3, Vector3 } from 'three';
 import { Stage } from './scene/stage.js';
 import { Studio } from './studio.js';
 import { mountUI } from './ui/ui.js';
@@ -19,6 +20,8 @@ const actions = {
   undo() { const s = history.undo(); if (s) { load(s); save(); } },
   redo() { const s = history.redo(); if (s) { load(s); save(); } },
   view: (v) => stage.view(v, studio.desk, studio.desks.length > 1 ? studio.bounds() : null),
+  /** the whole room, from a corner above it */
+  room() { const { l, r, b, f } = stage.rect; studio.select(0); stage.overview(new Box3(new Vector3(l, 0, b), new Vector3(r, stage.ceiling.position.y * 0.7, f)), [-0.5, 0.85, 1]); },
   /** what is selected fills the view, or else the whole desk */
   fit: () => (studio.sel ? studio.focus() : stage.overview(studio.bounds())),
   resetCables() { Object.assign(studio.state.cables, { add: [], cut: [], tint: {}, via: {}, auto: true }); studio.wires.mark(); studio.commit(); },
