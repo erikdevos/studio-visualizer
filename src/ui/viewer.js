@@ -5,7 +5,7 @@ import { Viewer, VIEWS } from '../scene/viewer.js';
 
 /** h, dot, swatches: helpers of ui.js; about(reg, o): [name, size]; tempo(): { on, bpm }; place(id, o): puts it in the setup; use(item, o): changes the one that is there */
 export function deviceViewer({ h, icons, dot, swatches, about, stage, tempo, place, use }) {
-  const host = h('div', { className: 'scene' }), name = h('h2', { id: 'viewer-name' }), size = h('small'), opts = h('div', { className: 'with' }), go = h('button', { type: 'button', className: 'opt go' }), viewer = new Viewer(host); let id, o, it, start;
+  const host = h('div', { className: 'scene' }), name = h('h2', { id: 'viewer-name' }), size = h('small'), opts = h('div', { className: 'with' }), go = h('button', { type: 'button', className: 'opt go' }), viewer = new Viewer(host); let id, o, it, start, slept, drop;
   const play = h('button', { type: 'button', className: 'opt', onclick: () => run(!viewer.play) }), run = (on) => { viewer.play = on; viewer.touch(); play.textContent = on ? 'Stop the lights' : 'Run the lights'; };
   // ---- specs: next to the device, or below it on a phone. Open or closed is remembered in this browser
   const KEY = 'studio-planner.specs', facts = h('aside', { className: 'specs', tabIndex: 0, 'aria-label': 'Specs' }), info = h('button', { type: 'button', className: 'opt', onclick: () => { spread(facts.hidden); try { localStorage.setItem(KEY, facts.hidden ? 'closed' : 'open'); } catch { /* only for this visit */ } } }, 'Specs');
@@ -20,7 +20,7 @@ export function deviceViewer({ h, icons, dot, swatches, about, stage, tempo, pla
   const shut = h('button', { type: 'button', className: 'shut', html: icons.close, title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => close() });
   const box = h('dialog', { className: 'viewer', 'aria-labelledby': 'viewer-name' }, h('div', { className: 'mid' }, host, facts), views, shut, h('div', { className: 'foot' }, h('div', { className: 'who' }, name, size), opts, h('div', { className: 'do' }, info, play, go)));
   /** tidies up at once: the browser's own close event comes a little later, when it may be open again */
-  const close = () => { if (!box.isConnected) return; box.close(); box.remove(); viewer.stop(); stage.asleep = false; stage.touch(); };
+  const close = () => { if (!box.isConnected) return; box.close(); box.remove(); viewer.stop(); stage.asleep = slept; stage.touch(); const f = drop; drop = null; f?.closed?.(); };
   box.addEventListener('pointerdown', (e) => { if (e.target === box) close(); }); // next to the window
   box.addEventListener('cancel', (e) => { e.preventDefault(); close(); }); box.addEventListener('close', () => { if (!box.open) close(); });
 
@@ -33,13 +33,13 @@ export function deviceViewer({ h, icons, dot, swatches, about, stage, tempo, pla
     if ('patch' in reg.opt) { const b = h('button', { type: 'button', className: 'opt', 'aria-pressed': String(!!o.patch), onclick: () => { set('patch', !o.patch); b.setAttribute('aria-pressed', String(o.patch)); } }, 'Patch cables'); out.push(b); }
     opts.replaceChildren(...out); opts.hidden = !out.length;
   }
-  go.addEventListener('click', () => { const now = { ...o }, item = it; close(); item ? use(item, now) : place(id, now); });
+  go.addEventListener('click', () => { const now = { ...o }, item = it, to = drop?.place || place; close(); item ? use(item, now) : to(id, now); });
 
   return {
     scene: viewer, get on() { return box.open; },
-    /** item: the one in the setup that is looked at, if any */
-    open(type, options, item) {
-      if (box.open) return; const reg = REG.get(type); id = type; o = { ...reg.opt, ...options }; start = { ...o }; it = item; [name.textContent, size.textContent] = about(reg, o);
+    /** item: the one in the setup that is looked at, if any; from: { place, closed } when it is opened from somewhere else, such as the showroom */
+    open(type, options, item, from) {
+      if (box.open) return; const reg = REG.get(type); id = type; o = { ...reg.opt, ...options }; start = { ...o }; it = item; drop = from; slept = !!stage.asleep; [name.textContent, size.textContent] = about(reg, o);
       const t = tempo(); viewer.bpm = t.bpm; play.hidden = reg.cat !== 'device'; choices(); specs(); button(); document.body.append(box); box.showModal(); shut.focus({ preventScroll: true }); stage.asleep = true; viewer.start(); viewer.show(id, o); run(t.on);
     },
     /** keys while it is open */

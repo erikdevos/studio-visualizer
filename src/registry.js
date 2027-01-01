@@ -19,8 +19,8 @@ const device = (info) => {
     id: info.id, cat: 'device', on: ['desk'], info, name: info.name, brand: info.brand, verified: !!def.verified, mount: !!def.mount, tall: def.tall, h: hr, front: def.size[2],
     opt: { ...(colors && { variant: Object.keys(colors)[0] }), ...(hasPatch(info.id) && { patch: true }) }, variants: colors, size: () => [w, d, hr + 14],
     build: (o) => { const key = info.id + (o.variant || ''); if (!cache.has(key)) cache.set(key, buildDevice(pick(o))); const g = cache.get(key); return { group: g.clone(), jacks: g.userData.jacks, shared: true }; },
-    /** a copy of its own, to throw away after use; full: as sharp as on the desk, with running lights */
-    preview: (o, full) => { const g = buildDevice(pick(o), full ? undefined : 1.7); return { group: g, jacks: g.userData.jacks, dispose: g.userData.dispose }; },
+    /** a copy of its own, to throw away after use; full: as sharp as on the desk, with running lights; ppm: how sharp otherwise, in pixels per mm */
+    preview: (o, full, ppm = 1.7) => { const g = buildDevice(pick(o), full ? undefined : ppm); return { group: g, jacks: g.userData.jacks, dispose: g.userData.dispose }; },
   };
 };
 for (const info of catalog) REG.set(info.id, device(info));

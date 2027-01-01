@@ -48,6 +48,7 @@ const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]), select, textarea')) return;
   if (ui.viewer.on) return ui.viewer.key(e);
+  if (ui.hall.on) return ui.hall.key(e);
   if (studio.walk.on) { if (e.key === ' ' && !e.repeat) { e.preventDefault(); actions.play(); } return; }
   if (studio.photo.on) {
     const C = stage.controls, k = e.key; if (k === 'Escape') { e.preventDefault(); studio.photo.stop(); } else if (!C.enabled || e.metaKey || e.ctrlKey) return;
@@ -66,6 +67,7 @@ addEventListener('keydown', (e) => {
   else if (nav && k === 'g' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); studio.walk.start(); }
   else if (nav && k === 'i' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); actions.photo(); }
   else if (nav && k === 'v' && it && !e.repeat && !studio.link && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); ui.viewer.open(it.t, it.o, it); }
+  else if (nav && k === 'o' && !e.repeat && !studio.link && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); ui.help(false); ui.menu(false); ui.hall.open(); }
   else if (nav && k === 'b' && !e.repeat && !studio.link) ui.group.tool();
   else if (nav && k === 'h' && !e.repeat) ui.tuck();
   else if (nav && k === '?') ui.help(true);

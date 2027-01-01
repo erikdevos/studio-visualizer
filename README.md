@@ -8,7 +8,7 @@ No account needed. Your setup stays in your own browser. Built with Three.js and
 
 ## Contents
 
-**Using the app:** [Getting started](#getting-started) · [Desks](#desks) · [Gear](#gear) · [Device viewer](#device-viewer) · [Stands and racks](#stands-and-racks) · [Arranging your gear](#arranging-your-gear) · [Cables and power](#cables-and-power) · [Setup check](#setup-check) · [Lamps, speakers and extras](#lamps-speakers-and-extras) · [Room and light](#room-and-light) · [Tempo and lights](#tempo-and-lights) · [Looking around](#looking-around) · [Photo mode](#photo-mode) · [Saving and sharing](#saving-and-sharing) · [Display settings](#display-settings) · [Keyboard shortcuts](#keyboard-shortcuts)
+**Using the app:** [Getting started](#getting-started) · [Desks](#desks) · [Gear](#gear) · [Device viewer](#device-viewer) · [Showroom](#showroom) · [Stands and racks](#stands-and-racks) · [Arranging your gear](#arranging-your-gear) · [Cables and power](#cables-and-power) · [Setup check](#setup-check) · [Lamps, speakers and extras](#lamps-speakers-and-extras) · [Room and light](#room-and-light) · [Tempo and lights](#tempo-and-lights) · [Looking around](#looking-around) · [Photo mode](#photo-mode) · [Saving and sharing](#saving-and-sharing) · [Display settings](#display-settings) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 **About the project:** [Good to know](#good-to-know) · [Development](#development) · [Where things live](#where-things-live)
 
@@ -47,6 +47,15 @@ Look at anything in the list on its own before you place it. Click the cube icon
 - Switch between versions and colours, and show or hide patch cables on semi-modular synths.
 - Read the specs of a device: sound, polyphony, keys, sequencer, effects, connections, power, year and a rough price, where known.
 - Place it in your studio in the version you picked.
+
+## Showroom
+
+Press O, or the display table in the buttons on the right, to walk into a bright hall full of gear. Your own studio stays as it is.
+
+- **By series:** fourteen tables, such as Moog, Korg Volca, Electribe, the microKORG in every colour, and originals next to their remakes.
+- **Timeline:** everything with a known year along one long aisle, from 1978 to now. The years are on the floor.
+- **Look closer:** click a device to open it in the device viewer, and place it in your studio from there.
+- **Move:** W A S D to walk, drag to look, scroll to step forward or back, or click the floor to go there. The menu at the top takes you to a table or a year. On a phone your left thumb walks and your right thumb looks.
 
 ## Stands and racks
 
@@ -151,6 +160,7 @@ On a phone, this menu also holds the views, daylight and tempo.
 | F | Fit everything in view |
 | G | Walk mode: W A S D to walk, Shift for faster, C to crouch |
 | I | Photo mode |
+| O | Showroom |
 | H | Hide or show the sidebar |
 | C, P, L, T, W, S | Show or hide cables, patch cables, LEDs, name tags, walls and floor, contact shadows |
 | ? | Help |
@@ -215,6 +225,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
 - `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
 - `src/scene/photo.js`, `src/ui/photo.js`: photo mode. A picture is the average of 40 to 160 drawings with the camera, sun and lens moved a little; the turntable video is recorded from the screen.
+- `src/scene/showroom.js`, `src/ui/showroom.js`: the showroom. It works out where the tables stand, and builds models while you walk: what is close by is built, what is far away is thrown away again and stands there as a plain box. `src/data/showroom.js` says what is on which table.
 - `src/scene/viewer.js`, `src/ui/viewer.js`: the device viewer. It has a renderer and a scene of its own and builds its own copy of the model, which is thrown away afterwards. The studio is not drawn while it is open (`stage.asleep`).
 
 ### Models
