@@ -11,6 +11,14 @@ Picked from the best-seller lists on Reverb.
 
 - [x] Elektron Digitakt II, Roland TR-8S, Roland SP-404MKII, Teenage Engineering OP-1 field, Teenage Engineering PO-33 K.O! (its size is measured from a photo, no official figure found)
 
+## Added later
+
+- [x] Korg microKORG (also Platinum, Crystal and the limited editions: reverse keys, Black & Red, Black & Black, Gold), microKORG S, microKORG XL+, microKORG2
+- [x] Korg Electribe EA-1, ER-1, ES-1, EM-1, EMX-1, ESX-1, electribe, electribe sampler (no official size found for the ER-1, ES-1 and ESX-1)
+- [x] Korg volca mix
+- [x] Roland JUNO-60, JUPITER-8 (sockets at the back are in the right area, the exact order is not checked)
+- [x] Moog Etherwave Theremin (sockets at the back not checked against a photo), Theremini
+
 ## Your own gear first
 
 - [x] 1. Korg SQ-64

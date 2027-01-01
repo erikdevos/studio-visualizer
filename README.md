@@ -31,7 +31,7 @@ Everything can be undone. To begin again, the save icon at the top has "Clear th
 
 ## Gear
 
-There are 146 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
+There are 163 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
 
 - **Find it:** search by name, brand or series, or filter by kind, brand and series.
 - **My gear:** tap the star on what you own, and the list shows only that.
@@ -240,6 +240,11 @@ A device gets versions through `colors` + `make`; `opt` inside a version can cha
 - `src/models/circuits.js`: Novation Circuit Tracks and Rhythm.
 - `src/models/nts.js`: Korg NTS-1, NTS-1 mkII and NTS-3.
 - `src/models/monotrons.js`: Korg monotron, monotron DELAY and monotron DUO, which share one case, and the monotribe.
+- `src/models/electribes.js`: eight Korg Electribes: the EA-1, ER-1, ES-1 and EM-1 share one case, as do the EMX-1 and ESX-1, and the electribe and electribe sampler. It also holds helpers for panels measured in a photo (`tools()`) and for sockets at the back (`sockets()`).
+- `src/models/microkorgs.js`: Korg microKORG in seven versions (with the limited editions), microKORG S, XL+ and microKORG2.
+- `src/models/volcamix.js`: Korg volca mix. Unlike the other Volcas it is flat, and every socket sits on top.
+- `src/models/vintage.js`: Roland JUNO-60 and JUPITER-8.
+- `src/models/theremins.js`: Moog Etherwave Theremin and Theremini. The size on the desk includes the volume antenna on the left.
 - `src/models/logues.js`: Korg monologue and minilogue series.
 - `src/models/drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share.
 - `src/models/b2600.js`: Behringer 2600 in three versions.

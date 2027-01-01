@@ -10,7 +10,7 @@ const ID = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, TILT 
 /** DIN socket on a back panel, with its metal ring drawn */
 const din = (q, u, v, r) => q.din(u, v, r).ring(u, v, r * 0.93, '#a4a8aa', r * 0.14);
 /** ribbed wheel, w x len mm, that rises out of its slot */
-const wheel = (q, u, v, w, len, rise, c, lit) => {
+export const wheel = (q, u, v, w, len, rise, c, lit) => {
   const a = len / 2 - 1.5, r = (a * a + rise * rise) / (2 * rise), T = Math.asin(a / r), n = 44, pts = [[a, -1]], x = q.X(u), y = q.Y(v);
   for (let i = 0; i <= n; i++) { const t = T - (2 * T * i) / n, k = r - (i % 4 > 1 ? 0.9 : 0); pts.push([Math.sin(t) * k, Math.max(-0.9, Math.cos(t) * k - r + rise)]); } pts.push([-a, -1]);
   q.path(q.g, x - w / 2 - 1, y - len / 2, w + 2, len, 1.2); q.g.fillStyle = '#060607'; q.g.fill();

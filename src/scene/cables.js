@@ -24,6 +24,9 @@ const info = (it) => REG.get(it.t).info || {};
 const SMALL = { power: -0.456, audio: -0.156, midi: -0.3 }, BACK = { 'behringer-td-3': SMALL, 'behringer-td-3-mo': SMALL, 'behringer-rd-6': { ...SMALL, audio: -0.083 }, 'korg-sq-64': { power: -0.377, audio: 0, midi: -0.227 }, 'behringer-rd-9': { power: 0.413, audio: 0.318, midi: 0.173 }, 'behringer-rd-8': { power: 0.415, audio: 0.36, midi: 0.2 }, 'behringer-rd-8-mkii': { power: 0.415, audio: 0.36, midi: 0.2 },
   'behringer-poly-d': { power: 0.443, audio: -0.216, midi: 0.334 }, 'behringer-deepmind-12': { power: 0.386, audio: -0.232, midi: -0.3625 }, 'behringer-deepmind-12d': { power: 0.305, audio: -0.03, midi: -0.263 },
   'behringer-swing': { power: 0.434, audio: 0, midi: 0.119 }, 'behringer-ms-1-mkii': { power: 0.402, audio: 0.3625, midi: -0.017 }, 'behringer-bcr32': { power: 0.307, audio: 0, midi: 0.12 } };
+for (const [ids, v] of [[['microkorg', 'microkorg-s'], { power: 0.411, midi: 0.04, audio: -0.362 }], [['microkorg-xl-plus'], { power: 0.38, midi: 0.18, audio: -0.38 }], [['microkorg2'], { power: -0.413, midi: 0.075, audio: -0.276 }], [['electribe-ea-1', 'electribe-er-1', 'electribe-es-1', 'electribe-em-1'], { power: 0.32, midi: 0.02, audio: -0.32 }],
+  [['electribe-emx-1', 'electribe-esx-1'], { power: 0.408, midi: 0.24, audio: -0.365 }], [['electribe-2', 'electribe-sampler'], { power: -0.444, midi: -0.35, audio: -0.167 }]]) for (const x of ids) BACK[`korg-${x}`] = v;
+Object.assign(BACK, { 'roland-juno-60': { power: 0.44, audio: -0.25, midi: 0 }, 'roland-jupiter-8': { power: 0.3, audio: -0.3, midi: 0 }, 'moog-etherwave-theremin': { power: 0.385, audio: 0.012, midi: 0, y: 0.045 }, 'moog-theremini': { power: 0.219, audio: -0.074, midi: 0.085, y: 0.059 } }); // y: height of the sockets, in metres
 /** synths with their MIDI input on the panel, in % of the width and depth */
 const PANEL_MIDI = { 'behringer-pro-800': [87.9, 16.3], 'behringer-pro-1': [94.6, 30.4], 'behringer-neutron': [71.2, 15.8], 'behringer-toro': [6.4, 15.1], 'behringer-wasp-deluxe': [10.5, 14.4], 'korg-sq-1': [45.9, 14.7] };
 /** a row of sockets on the back, used one after the other: position of the first and the distance between them, in metres */
@@ -356,9 +359,10 @@ export class Cables {
         const here = e.find((q) => q[1] === l.key) || [0, l.key], inn = o2 && into(here), same = kind === 'audio' ? e.filter((q) => into(q) === inn) : e, k = Math.max(0, same.findIndex((q) => q[1] === l.key)), list = kind === 'audio' ? (inn ? S.in : S.out) : [S[kind] || S.power], [sd, s, h] = list[k % list.length];
         at = V(sd * mm(S.half), mm(h), sd ? mm(s) - d / 2 : -d / 2); if (sd) { dir = V(sd, 0, 0); bend = sd; } else if (kind === 'midi') at.x = 0.0145;
       } else if (sf.rack) { at = V(x, 0.002, -d / 2 + 0.03); dir = V(0, -1, 0); }
-      else if (it.t.startsWith('korg-volca-') && n < 3) top(...{ power: [15.1, 11.5], midi: it.t === 'korg-volca-fm2' ? [65.1 + i * 6.4, 10.8] : [68.2 + i * 7, 14.7], audio: [89.8 - i * 6.2, 11] }[kind]);
+      else if (it.t.startsWith('korg-volca-') && !isMixer(it) && n < 3) top(...{ power: [15.1, 11.5], midi: it.t === 'korg-volca-fm2' ? [65.1 + i * 6.4, 10.8] : [68.2 + i * 7, 14.7], audio: [89.8 - i * 6.2, 11] }[kind]);
       else if (isMixer(it) && kind === 'audio') { const out = l.a === it.i, same = e.filter((x) => (x[1].startsWith(`audio:${it.i}:`)) === out), q = same.findIndex((x) => x[1] === l.key); const S = MIX_PORTS[it.t], to = (x) => { const o = st.item(x), c = REG.get(o.t).cat; return c === 'speaker' || isMixer(o) ? 'main' : o.t === 'headphones' ? 'phones' : isPedal(o) ? 'send' : 'main'; };
         const row = out ? to(l.b) : 'ins', k = out ? same.filter((x) => to(x[1].split(':')[2] | 0) === row).findIndex((x) => x[1] === l.key) : q, [px, py, pz, rear] = S[row][Math.max(0, k) % S[row].length]; at = V(mm(px), mm(py), mm(pz)); dir = rear ? V(0, 0, -1) : V(0, 0.98, 0.2); }
+      else if (isMixer(it) && kind === 'power' && Array.isArray(MIX_PORTS[it.t].power)) { at = V(...MIX_PORTS[it.t].power.slice(0, 3).map(mm)); dir = V(0, 1, 0); }
       else if (isMixer(it) && kind === 'power') at = V(MIX_PORTS[it.t].power * w, 0.022, -d / 2);
       else if (DESK[it.t] && (kind !== 'power') && n < 3) { const [m, a] = DESK[it.t]; top(...(kind === 'midi' ? [m[0] + i * 6.6, m[1]] : [a[0] - i * 4.4, a[1]])); }
       else if (DESK[it.t] && kind === 'power') at = V(-0.42 * w, 0.017, -d / 2);
@@ -368,7 +372,7 @@ export class Cables {
       else if (SIGNAL_OUT[it.t] && kind === 'audio' && n < 2) { const [u, v, t, k] = SIGNAL_OUT[it.t], y0 = reg.h, y1 = reg.front + 14, z0 = mm(t) - d / 2, z1 = d / 2 - mm(k); at = V((u / 100 - 0.5) * w, mm(y0 + ((y1 - y0) * v) / 100), z0 + ((z1 - z0) * v) / 100); dir = V(0, z1 - z0, mm(y0 - y1)).normalize(); if (dir.y < 0.51) dir.set(0, 0.52, 0.854); }
       else if (BACK[it.t] === AIRA && kind === 'audio' && n < 2) top(80.4, 8.2);
       else if (PANEL_MIDI[it.t] && kind === 'midi' && n < 2) top(...PANEL_MIDI[it.t]);
-      else at = V(x, Math.min(0.026, mm(reg.h) * 0.5), -d / 2);
+      else at = V(x, BACK[it.t]?.y || Math.min(0.026, mm(reg.h) * 0.5), -d / 2);
     } else if (reg.cat === 'speaker') { const h = mm(reg.size(it.o)[2]); at = V((kind === 'power' ? 0.16 : -0.16) * w + (i - (n - 1) / 2) * 0.016, h * (kind === 'power' ? 0.14 : 0.27), -d / 2); }
     else { len = 0; at = it.t === 'screen-27' ? V(0.02, 0.2, -0.05) : it.t === 'laptop' ? V((kind === 'power' ? 1 : -1) * (w / 2 + 0.002), 0.008, 0) : it.t === 'headphones' ? V(-0.069, 0.105, 0) : V(0, 0.007, -solid(st, it)[1] / 2 - 0.001); if (it.t === 'laptop') dir = V(Math.sign(at.x), 0, 0); if (it.t === 'headphones') dir = V(0, -1, -0.1).normalize(); }
     const toF = (m) => F.inv.clone().multiply(m), M = toF(o.group.matrixWorld), W = (p) => p.clone().applyMatrix4(M), zMin = st.deskOf(it) >= 0 || this.walled(F) ? F.zBack - GAP : -99, out = (p) => p.clone().applyMatrix4(F.mat), fix = (p) => { p.z = Math.max(zMin, p.z); return p; }, wd = dir.clone().transformDirection(M), port = W(at);

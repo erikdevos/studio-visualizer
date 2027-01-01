@@ -25,8 +25,13 @@ import { DIGIS } from './digis.js';
 import { GROOVES } from './grooves.js';
 import { TEENAGE } from './teenage.js';
 import { MONOTRONS } from './monotrons.js';
+import { ELECTRIBES } from './electribes.js';
+import { MICROKORGS } from './microkorgs.js';
+import { VINTAGE } from './vintage.js';
+import { THEREMINS } from './theremins.js';
+import { VOLCAMIX } from './volcamix.js';
 
-export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS };
+export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS, ...ELECTRIBES, ...MICROKORGS, ...VINTAGE, ...THEREMINS, ...VOLCAMIX };
 const def = (id, size, opt, draw) => { DEVICES[id] = { size, opt, draw }; };
 
 
