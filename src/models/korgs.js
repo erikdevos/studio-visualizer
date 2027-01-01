@@ -187,7 +187,7 @@ KORGS['korg-kp2'] = {
     // sample buttons
     [[675, 'HOLD', '#1c1c20', '#8f9096', '#ffffff', 0], [774, 'SAMPLE 1', '#b9b2b6', I, '#ff7ad0', 0.7], [872, 'SAMPLE 2', '#b9b2b6', I, '#ff7ad0', 0.1], [970, 'REC/STOP', '#b9b2b6', '#b0202c', '#ff3030', 0.15]].forEach(([x, s, c, ink, lc, on], i) => p.cap(X(x), Y(612), 22, 11, s, { pill: 1, c, ink, lc, edge: '#6c6e73', t: 2, size: 2.7, m: i === 1 ? beat(0, 8, 0.4) : steady, rest: on }));
     // right: tap button and lever
-    p.cap(X(1099), Y(305), 22, 22, 'TAP/BPM', { round: 1, c: '#a79f98', ink: I, edge: '#6c6e73', t: 2.2, size: 3, m: beat(0, 4, 0), rest: 0.1, lc: '#ff5a5a' }); p.box(X(1066), Y(394), X(1132), Y(534), { s: '#77797e', f: '#a4a6aa', lw: 0.8, r: 9 }); t('PAD', 1099, 408, 2.5); t('MOTION', 1099, 420, 2.5); t('MUTE', 1099, 512, 2.5); p.tog(X(1099), Y(465), 0, -1);
+    p.cap(X(1099), Y(305), 22, 22, 'TAP/BPM', { round: 1, c: '#a79f98', ink: I, edge: '#6c6e73', t: 2.2, size: 3, m: beat(0, 4, 0), rest: 0.1, lc: '#ff5a5a' }); p.box(X(1066), Y(394), X(1132), Y(534), { s: '#77797e', f: '#a4a6aa', lw: 0.8, r: 9 }); t('PAD', 1099, 408, 2.5); t('MOTION', 1099, 420, 2.5); t('MUTE', 1099, 512, 2.5); p.tog(X(1099), Y(465), 0, 0);
     // list of programs (too small to read in the photo) and the front edge
     for (let i = 0; i < 9; i++) { const y = 376 + i * 22; p.box(X(520), Y(y), X(541), Y(y + 6), { f: '#4b4d55' }).box(X(520), Y(y + 9), X(552 + ((i * 7) % 20)), Y(y + 14), { f: '#6c6e76' }); }
     ports(p, [560, 600, 640, 680].map(X), [575, 1077].map(X), [530, 1127].map(X)); t('PHONES', 530, 626, 2.6); t('VOLUME', 575, 626, 2.6); t('TRIM', 1077, 626, 2.6); t('MIC', 1127, 626, 2.6); for (const x of [530, 575, 1077, 1127]) p.poly([[X(x - 4), Y(636)], [X(x + 4), Y(636)], [X(x), Y(645)]], I);

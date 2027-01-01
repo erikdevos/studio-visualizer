@@ -116,5 +116,13 @@ If something is off, fix it and look again. Two or three rounds per device is no
   positions are estimates; and the sources.
 - Commit or push only when they ask.
 
-With several devices, finish one per family completely before starting the next. The second one in a family then mostly
-reuses the first.
+## Several devices in one request
+
+Photos and measurements fill the context quickly, so give each device its own session: research, model, check and finish
+one before the next is even looked up. Agree the list and the order with the user first. Sessions share `catalog.json`,
+`series.js`, `devices.js` and the docs, so run them one after another, not at the same time.
+
+When the user wants to stay in one session, pause after each finished device and say they can run `/compact` (you can't
+run it yourself). Say which device is next and what is already known about it.
+
+Start with one device per family. The next one in that family then mostly reuses it.

@@ -257,6 +257,9 @@ export class Panel {
     if (s.shape === 'moog') {
       this.solid.add(fluteGeo(`m${s.d}`, [[r, 0], [r, h * 0.22], [r * 0.84, h * 0.3, 1], [r * 0.76, h * 0.94, 1], [r * 0.66, h]]), m, C);
       this.metal.add(discGeo(r * 0.67, 0.5), up(0, 0, h - 0.1), rgb('#d9dcde')); this.solid.add(cham(0.6, r * 0.3, 0.2, 0.05), up(0, r * 0.5, h + 0.4), rgb('#17181a')); side(r * 0.8, h * 0.3, h * 0.62); this.solid.add(cham(0.75, r * 0.18, h * 0.24, 0.1), up(0, r * 0.94, 0), W);
+    } else if (s.shape === 'mother') { // Moog semi-modulars: wide skirt, eight flutes, brushed cap and two white dots
+      this.solid.add(fluteGeo(`o${s.d}`, [[r, 0], [r * 0.99, h * 0.1], [r * 0.84, h * 0.2, 1], [r * 0.77, h * 0.93, 1], [r * 0.64, h], [0, h]], 8), m, C); this.metal.add(discGeo(r * 0.62, 0.5), up(0, 0, h - 0.1), rgb('#d9dcde'));
+      this.solid.add(discGeo(0.55, 0.3), up(0, r * 0.92, h * 0.13), W); this.solid.add(discGeo(0.55, 0.3), up(0, r * 0.7, h * 0.955), W);
     } else if (s.shape === 'clear') {
       this.solid.add(discGeo(r * 1.15, 1), m, rgb('#0c0c0d'));
       this.solid.add(fluteGeo(`c${s.d}`, [[r * 0.94, 0.6], [r * 0.94, h * 0.3, 1], [r * 0.86, h * 0.92, 1], [r * 0.7, h]], 9), m, C);
@@ -402,15 +405,15 @@ export class Panel {
   }
   /** toggle switch with a long lever that leans to (dx, dy) */
   tog(u, v, dx, dy) {
-    const x = this.X(u), y = this.Y(v), T = 0.42, m = this.at(x, y).multiply(new THREE.Matrix4().makeRotationX(-T * dy)).multiply(new THREE.Matrix4().makeRotationY(T * dx));
+    const x = this.X(u), y = this.Y(v), T = 0.42, m = this.at(x, y).multiply(new THREE.Matrix4().makeRotationX(T * dy)).multiply(new THREE.Matrix4().makeRotationY(T * dx));
     this.dot(u, v, 3.7, '#050506'); this.metal.add(ringGeo(2.9, 1.7, 2.2), this.at(x, y), rgb('#cfc9bd')); this.solid.add(discGeo(1.8, 0.9), this.at(x, y), rgb('#141414'));
     this.metal.add(cached('lever', () => lathe([[0.75, 0], [0.85, 4], [1.25, 7.6], [1.05, 8.7], [0.5, 9.1], [0, 9.1]], 14)), m, rgb('#d8dadc')); return this;
   }
   /** metal lever in a long slot of w x h mm; the lever leans to (dx, dy), -1 to 1 */
-  lever(u, v, w, h, dx, dy, { c = '#dfe1e3', len = 11 } = {}) {
-    const x = this.X(u), y = this.Y(v), T = 0.5, m = this.at(x + dx * (w > h ? w * 0.2 : 0), y + dy * (h > w ? h * 0.18 : 0)).multiply(new THREE.Matrix4().makeRotationX(-T * dy)).multiply(new THREE.Matrix4().makeRotationY(T * dx));
+  lever(u, v, w, h, dx, dy, { c = '#dfe1e3', len = 11, fat = 1, tilt = 0.5 } = {}) {
+    const x = this.X(u), y = this.Y(v), T = tilt, m = this.at(x + dx * (w > h ? w * 0.2 : 0), y + dy * (h > w ? h * 0.18 : 0)).multiply(new THREE.Matrix4().makeRotationX(T * dy)).multiply(new THREE.Matrix4().makeRotationY(T * dx));
     this.path(this.g, x - w / 2, y - h / 2, w, h, 9); this.g.fillStyle = '#050506'; this.g.fill();
-    this.metal.add(cached(`lv${len}`, () => lathe([[1.2, 0], [1.35, len * 0.5], [1.75, len * 0.86], [1.6, len], [0, len]], 14)), m, rgb(c)); return this;
+    this.metal.add(cached(`lv${len}-${fat}`, () => lathe([[1.2, 0], [1.35, len * 0.5], [1.75, len * 0.86], [1.6, len], [0, len]].map(([r, z]) => [r * fat, z]), 14)), m, rgb(c)); return this;
   }
   /** slim fader of len mm with a cap that can light up; pos 0-1 from the top or the left */
   fader(u, v, len, pos, { hor, w = 3.2, c = '#f4f4f2', m, lit = 0 } = {}) {
@@ -479,7 +482,7 @@ function plateGeo(w, l, rt, rb) {
 
 /**
  * Build a device. size = [width, depth, front height, rear height]
- * opt: plate ({ inset, c, t }: flat front plate t mm thick over a box in colour c that is smaller all round), back ([colour, thickness]: wooden board along the back), block ([bottom, top, corner radius] of rectangular wooden ends), rear (drawing on the back), foot (height under the case), round (corner radius of a flat, rounded slab), tray ({ v0, v1, dep, side, wall, draw }: sunken part between two heights (0-1) with sloping walls), shell ({ deck, slope, r, c, draw, edge }: rounded housing in colour c with a low key deck and a curved step), name (word on the front edge: [text, colour, size]), apron ({ d, slope, side, draw }: low front part with its own drawing), body, cheeks:[colour,width], keys, start, kd (keybed depth), lip (strip in front of the keys), trim (colour beside the keys), side (drawing of the controls left of the keys), top (flat depth at the rear), base:[colour,height]
+ * opt: backs ([{ at: [y top, z top, y bottom, z bottom], w, draw }]: faces at the back, for a case with a step; drawn as seen from behind), plate ({ inset, c, t }: flat front plate t mm thick over a box in colour c that is smaller all round), back ([colour, thickness]: wooden board along the back), block ([bottom, top, corner radius] of rectangular wooden ends), rear (drawing on the back), foot (height under the case), round (corner radius of a flat, rounded slab), tray ({ v0, v1, dep, side, wall, draw }: sunken part between two heights (0-1) with sloping walls), shell ({ deck, slope, r, c, draw, edge }: rounded housing in colour c with a low key deck and a curved step), name (word on the front edge: [text, colour, size]), apron ({ d, slope, side, draw }: low front part with its own drawing), body, cheeks:[colour,width], keys, start, kd (keybed depth), lip (strip in front of the keys), trim (colour beside the keys), side (drawing of the controls left of the keys), top (flat depth at the rear), base:[colour,height]
  */
 export function buildDevice({ size: [w, d, hf, hr], opt = {}, draw }, ppmMax = 6) {
   const solid = new Bucket(), metal = new Bucket(), glow = new Bucket(), lamps = new Lamps(), screens = [], jacks = [], live = ppmMax >= 6, I = new THREE.Matrix4();
@@ -567,6 +570,7 @@ export function buildDevice({ size: [w, d, hf, hr], opt = {}, draw }, ppmMax = 6
     let e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); e.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); e.computeVertexNormals();
     const em = new THREE.MeshStandardMaterial({ map: tex(E.canvas), roughness: 0.42, metalness: opt.metal || 0.05 }); extra.push(em); mesh(e, em, false);
   }
+  for (const { at: [ya, za, yb, zb], w: fw, draw: paint } of opt.backs || []) { const S = Math.hypot(ya - yb, za - zb), c = (ya - yb) / S, s = (za - zb) / S; face(new THREE.Matrix4().set(-1, 0, 0, fw / 2, 0, c, s, ya + s * 0.3, 0, s, -c, za - c * 0.3, 0, 0, 0, 1), fw, S, null, paint); }
   const bw = opt.rearWidth || iw; if (opt.rear) face(new THREE.Matrix4().set(-1, 0, 0, bw / 2 - 2, 0, 1, 0, hr - 0.8, 0, 0, -1, -F - 0.3 + (opt.plate?.inset || 0), 0, 0, 0, 1), bw - 4, hr - foot - 1.6, null, opt.rear);
   if (typeof opt.name === 'function') face(new THREE.Matrix4().makeTranslation(-60, (hf + foot) / 2 + 8, F + 0.3), 120, 16, null, opt.name);
   else if (opt.name) { const [t, c, sz] = opt.name; face(new THREE.Matrix4().makeTranslation(-60, (hf + foot) / 2 + 8, F + 0.3), 120, 16, null, (q) => q.txt(t, 50, 50, sz, { c, st: 'expanded', w: 600 })); }

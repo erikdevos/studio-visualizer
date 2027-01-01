@@ -71,6 +71,9 @@ ones closest to the lettering. Draw a logo as text or simple strokes.
   disc, gem, tap, xen, clear
 - buttons `btn()`, `p.cap()` (raised with print on top), `p.b()` (simple)
 - sliders `p.s()`, `p.fader()`; switches `p.t()`, `p.tog()`, `p.lever()`, `p.slide()`, `p.rk()`
+  For `tog` and `lever`, `dy` 1 leans to the user (down in the photo), -1 to the back, 0 is the middle. In a photo
+  from the front, a lever that leans to the back looks long and one that leans to the user looks short. Check a photo
+  from straight above or from the back before choosing.
 - displays `p.seg7()` (red digits), `p.scr()` (screen)
 - sockets on top `p.j()` (3.5 mm), `p.din()`
 - anything else: `p.solid.add(geometry, matrix, rgb(colour))`, with `cham` (block), `wide` (round), `hoop` (ring).
@@ -109,6 +112,8 @@ edition is one line. Choose `sw` so that the dots can be told apart. Up to seven
 
 - `opt.solid: ({ solid, metal }) => …` builds the whole case itself; `opt.deck` then says where the main panel lies:
   `[height at the rear, distance from the rear edge, height at the front, distance, width, x]`
+- `opt.backs`: drawings on the faces of a back that isn't flat, each `{ at: [y top, z top, y bottom, z bottom], w, draw }`.
+  The `u` in it runs as seen from behind; `sockets()` still takes positions from the front. Example: `moogs.js`
 - `opt.faces`: more sloping surfaces with a drawing of their own; `opt.rearWidth` when the back is narrower or wider
 - Parts that stick out (antennas, a volume loop) belong to the width and depth, or the device will stand inside its
   neighbour on the desk. Say so in the README line.
@@ -117,6 +122,7 @@ edition is one line. Choose `sw` so that the dots can be told apart. Up to seven
 
 - **Colours turn out lighter than the hex value**, because of the light in the scene. Start mid-tones 10 to 20% darker
   than in the photo and compare. Black and white need nothing.
+- **A closed part over a hole hides it**: a nut is a solid disc, so draw the black hole on top of it, not under it.
 - Values in `cached(key, …)` are shared by all devices: give every shape its own key, with its sizes in it.
 - The rear drawing is mirrored by `sockets()`, but a drawing of your own is not.
 - White letters disappear on a light version, so let the print colour come from the palette.

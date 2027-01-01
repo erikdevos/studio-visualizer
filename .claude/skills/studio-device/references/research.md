@@ -7,15 +7,19 @@ Best first. Use two sources when something looks odd.
 | Needed | Good sources |
 | --- | --- |
 | Size, specs, sockets | maker's product or support page, owner's manual (specifications and "rear panel" pages), service manual for vintage gear |
-| Straight photo from above | maker's product page, press pictures, Sweetwater, Thomann, retailers' galleries |
+| Straight photo from above | maker's product page, press pictures, Sweetwater, Thomann, Guitar Center (often still has discontinued gear, up to 2000 px), retailers' galleries |
 | Back | manual drawing, retailer gallery, Reverb listings |
-| Vintage gear | vintagesynth.com, Audiofanzine, Reverb listings, museum and restoration pages |
+| Vintage gear | scans of the owner's manual and service notes on archive.org, Wikimedia Commons (straight front photos), soundgas.com (large photos from every side, the back included), then vintagesynth.com, Audiofanzine, Reverb |
 | Limited editions | matrixsynth.com and synthtopia.com news posts from the release year |
 
 Send several searches at once, for example size, back panel, and limited editions. Use extended search when the normal one comes back thin.
 
 - Manuals and retailers sometimes swap depth and height, or give the size of the box. Check against a photo: width ÷
   depth in millimetres should match the panel in a straight photo.
+- On archive.org the text of a manual is at `archive.org/stream/<item>/<file>_djvu.txt` (specifications, what the lights
+  do) and a page as a picture at `archive.org/download/<item>/page/n0_w1800.jpg`. Service notes often draw the back.
+- Old gear often has the names of the rear sockets printed on top, along the rear edge. Their positions in the straight
+  photo are the positions of the sockets.
 - Some retailers ask for a bot check. Leave those pages and use another source.
 - Look at photos in the browser. Downloading a file needs the user's OK, and it isn't necessary.
 
@@ -35,6 +39,8 @@ it and say so.
 
 ## Sizes
 
+- The published depth of a case with a sloping panel can be the length of that panel, not the space it takes on the desk
+  (Moog Mother-32 and DFAM: 133 mm published, 141 mm measured). Check it in a side photo.
 - Official height usually includes feet and knobs. The model needs the case itself: front edge and rear edge. Read those
   from a side photo, with the known depth as the ruler.
 - No official size: measure from a straight photo against something known, such as a 6.3 mm socket, a DIN socket (about

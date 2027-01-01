@@ -51,7 +51,9 @@ Cables must leave from the sockets you drew. In `src/scene/cables.js`:
 
 - **Back** (most gear): add the id to `BACK`: `{ power, midi, audio }`, each a part of the width from the middle, seen
   from the front: -0.5 is far left, 0.5 far right. Optional `y`: height of the sockets in metres, for gear on legs or
-  with a high case. A socket drawn at `x`% with `sockets()` belongs at `x / 100 - 0.5`.
+  with a high case. Optional `step`: how far the sockets lie in from the rearmost edge, for a case with a step. A socket drawn at `x`% with `sockets()` belongs at `x / 100 - 0.5`. With side pieces (`cheeks`, wooden ends) the back is
+  narrower than the device: then it is `(x / 100 - 0.5) * back width / device width`. Forgetting this puts plugs beside
+  their sockets; it happened with five devices.
 - **MIDI on the panel, rest at the back**: `PANEL_MIDI`, in % of width and depth.
 - **Everything on top**: see how `DESK`, `MINI` and `MICRO` are used in `exit()`.
 - **Mixer**: `MIX_PORTS[id]` in the model file: `ins`, `main`, `phones`, `send` as `[x, y, z, rear]` in mm from the middle,

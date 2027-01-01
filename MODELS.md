@@ -17,6 +17,11 @@ Picked from the best-seller lists on Reverb.
 - [x] Korg Electribe EA-1, ER-1, ES-1, EM-1, EMX-1, ESX-1, electribe, electribe sampler (no official size found for the ER-1, ES-1 and ESX-1)
 - [x] Korg volca mix
 - [x] Roland JUNO-60, JUPITER-8 (sockets at the back are in the right area, the exact order is not checked)
+- [x] Roland TB-303 (height of the case at the front and back is measured from photos)
+- [x] Behringer Proton (424 × 136 × 94 mm is published; the slope of the case follows the other Eurorack-format models)
+- [x] Behringer CAT (height is published as both 87 and 93 mm; 93 is used. The slope follows the other Behringers of this format)
+- [x] Behringer JT-2 (the slope follows the other Behringers of this format; the slanted step in the back is drawn flat)
+- [x] Behringer LM Drum (drawn from product photos; the front and the back are straight, while the real case narrows a little towards the bottom)
 - [x] Moog Etherwave Theremin (sockets at the back not checked against a photo), Theremini
 
 ## Your own gear first
@@ -40,8 +45,8 @@ Picked from the best-seller lists on Reverb.
 - [ ] 11. Roland TR-06, TR-08, TR-09
 - [ ] 12. Roland JX-08, JD-08
 - [ ] 13. Roland SH-4d
-- [ ] 14. Moog Mother-32, DFAM, Subharmonicon
-- [ ] 15. Moog Matriarch
+- [x] 14a. Moog Mother-32, DFAM, Subharmonicon (the published depth of 133 mm is the length of the sloping panel; the case measures about 141 mm in a side photo)
+- [x] 15. Moog Matriarch, with the Dark version (the heights along the sloping case are read from angled photos)
 - [ ] 16. Arturia MiniBrute 2S, DrumBrute Impact
 - [ ] 17. Arturia PolyBrute 6
 

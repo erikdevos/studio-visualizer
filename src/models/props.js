@@ -93,8 +93,8 @@ bayRack('volca-rack', 'Volca rack', '1 to 4 tiers, up to 3 side by side', { w: 1
 bayRack('mini-rack', 'Behringer Mini rack', 'For Pro-VS, JT, Phara-O, CZ-1, UB-Xa, D and AKS Mini', { w: 197, d: 128, block: [10, 23] }, 30, ['#3b84c9', '#dc5b32'], (t) => /^behringer-.+-mini$/.test(t), ['Mini', 'Minis']);
 const DESKTOP = ['crave', 'edge', 'grind', 'spice', 'td-3', 'td-3-mo', 'rd-6'].map((x) => 'behringer-' + x);
 bayRack('behringer-rack', 'Behringer desktop rack', 'For Crave, Edge, Grind, Spice, TD-3 and RD-6', { w: 325, d: 170, block: [28, 44] }, 40, ['#e8762a', '#a03a93'], (t) => DESKTOP.includes(t), ['Behringer', 'Behringers']);
-const HP70 = ['model-d', 'wasp-deluxe'], HP = { 70: HP70, 80: [...HP70, 'k-2', 'pro-800', 'pro-1', 'neutron', 'toro'] };
-bayRack('eurorack-stand', 'Eurorack-format rack', 'Mix Model D and Wasp with K-2, Pro-800, Pro-1, Neutron and Toro', { widths: { 70: 378, 80: 428 }, block: [22, 86], d: 138, back: 97 }, 25, ['#e8762a'], (t, o) => HP[o.hp].some((x) => t === 'behringer-' + x), ['synth', 'synths'], { opt: { hp: 80 }, choices: { hp: [70, 80] }, tiers: [1, 2, 3], tilt: [5, 40] });
+const HP70 = ['model-d', 'wasp-deluxe', 'cat'], HP = { 70: HP70, 80: [...HP70, 'k-2', 'pro-800', 'pro-1', 'neutron', 'proton', 'toro', 'jt-2'] };
+bayRack('eurorack-stand', 'Eurorack-format rack', 'Mix Model D, Wasp and CAT with K-2, Pro-800, Pro-1, Neutron, Proton, Toro and JT-2', { widths: { 70: 378, 80: 428 }, block: [22, 86], d: 138, back: 97 }, 25, ['#e8762a'], (t, o) => HP[o.hp].some((x) => t === 'behringer-' + x), ['synth', 'synths'], { opt: { hp: 80 }, choices: { hp: [70, 80] }, tiers: [1, 2, 3], tilt: [5, 40] });
 const pedal = (v) => /^zoom-|^behringer-[a-z]{2}\d00$/.test(v.t); // foot pedals are not mounted upright
 // 19-inch open-frame racks (EIA-310): 1U = 44.45 mm, faceplates 482.6 mm wide. One upright surface, measured down from the top;
 // the studio leans every synth so its panel stands vertical, and cuts the faceplates around them.

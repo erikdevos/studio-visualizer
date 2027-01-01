@@ -121,7 +121,7 @@ const tribe = (p) => {
   ln([[634, 404], [634, 390], [660, 404]], 0.38); ln([[634, 441], [634, 427], [658, 427], [658, 441]], 0.38); ln([[634, 475], [642, 463], [661, 463]], 0.38);
   for (const [x, y, a] of [[131, 268, -12], [444, 268, 20], [443, 428, -40], [761, 268, 35], [917, 270, -25]]) { p.dot(X(x), Y(y), 7.7, '#111113'); p.k(X(x), Y(y), { d: 14, h: 16, c: '#17181a', shape: 'pin', cap: '#dfe1e3', line: 0, mark: 1, ticks: 0, turn: a }); }
   for (const [x, y] of [[138, 432], [605, 275], [1070, 275]]) { p.dot(X(x), Y(y), 4, '#08080a'); p.k(X(x), Y(y), { d: 6.4, h: 9.4, c: '#17181a', shape: 'pin', ticks: 0, ink: '#4b4d50' }); } pot(p, X(1071), Y(431), ['#a79d96', '#ff4a35'], beat(0, 4, 0.1));
-  for (const [x, y, k] of [[294, 275, 0], [294, 430, 0], [604, 430, 0], [733, 430, -0.5], [839, 430, 0], [946, 430, 0]]) p.lever(X(x), Y(y), 7.4, 15.8, 0, k, { c: '#e3e5e7', len: 13 });
+  for (const [x, y, k] of [[294, 275, 0], [294, 430, 0], [604, 430, 0], [733, 430, 0], [839, 430, 0], [946, 430, 0]]) p.lever(X(x), Y(y), 7.4, 15.8, 0, k, { c: '#e3e5e7', len: 13 });
   // lights: voices, transport and the eight steps
   const hole = (x, y) => p.dot(X(x), Y(y), 2.5, '#0a0a0b').ring(X(x), Y(y), 2.2, '#3b3c3f', 0.3), GR = '#a6ff2e', RD = '#ff3030', on = [0, 2, 3, 6]; for (const [x, s] of [[139, 'SYNTH'], [209, 'BD'], [281, 'SD'], [353, 'HH']]) { hole(x, 540); L(s === 'SD' ? 'SN' : s, x, 577, 2.5); if (s === 'BD') p.led(X(x), Y(540), GR, true, 1.35, steady); else p.dot(X(x), Y(540), 1.35, '#3a3c38').dot(X(x - 2), Y(538), 0.4, '#85888a'); }
   for (let i = 0; i < 8; i++) { const x = 568 + i * 72; hole(x, 540); L(String(i + 1), x, 577, 2.5); p.led(X(x), Y(540), RD, true, 1.35, () => chase(8, { div: 2, prog: on })(i, on.includes(i) ? 0.85 : 0)); }
