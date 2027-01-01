@@ -2,7 +2,7 @@
 // With " | " you choose where the other side of the table starts; otherwise a long row is halved by itself.
 // [title, line below it, devices in the order they stand]; the tables are in the order you walk past them
 export const TABLES = [
-  ['Roland originals', 'The classics of the early eighties', 'roland-tb-303 roland-tr-606 roland-tr-808 roland-tr-909 roland-sh-101 | roland-jupiter-8 roland-juno-60'],
+  ['Roland originals', 'The classics of the early eighties', 'roland-tb-303 roland-tr-606 roland-tr-808 roland-tr-909 roland-sh-101 | roland-jupiter-8 roland-juno-60 roland-juno-106'],
   ['Moog', 'Semi-modulars and theremins', 'moog-matriarch moog-mother-32 moog-dfam moog-subharmonicon moog-theremini moog-etherwave-theremin'],
   ['Korg Volca', 'The whole family', 'korg-volca-keys korg-volca-bass korg-volca-beats korg-volca-sample korg-volca-fm korg-volca-kick korg-volca-mix korg-volca-drum korg-volca-nubass korg-volca-modular korg-volca-sample2 korg-volca-fm2'],
   ['Original and remake', 'Side by side, at true scale', 'roland-tb-303 behringer-td-3 roland-tr-606 behringer-rd-6 roland-sh-101 behringer-ms-1-mkii | moog-dfam behringer-edge moog-subharmonicon behringer-spice korg-ms20-mini behringer-k-2 moog-mother-32 behringer-crave'],
