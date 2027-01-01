@@ -73,6 +73,7 @@ export class Clock {
   toggle() { const on = !this.playing; this.calm = false; this.tempo.on = on; if (on) this.pos = 0; this.st.stage.touch(); return on; }
   /** move on to now; returns whether the lights are running */
   tick(now) {
+    if (this.hold) { this.last = now; return false; } // in photo mode everything stands still
     const on = this.playing, dt = Math.min(250, now - this.last); this.last = now;
     if (on) this.pos = (this.pos + (dt * this.tempo.bpm) / 15000) % 1536;
     if (u.uPlay.value !== +on) { u.uPlay.value = +on; this.st.stage.touch(); }

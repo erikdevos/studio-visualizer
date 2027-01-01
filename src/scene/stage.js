@@ -13,6 +13,8 @@ import { Walls } from './walls.js';
 import { Contact } from './contact.js';
 import { Cosmos } from './cosmos.js';
 
+/** how much is asked of the graphics card: [fewest and most pixels per point, size of the sun's shadows, samples for contact shadows, sharpness while a heavy setup moves] */
+export const QUALITY = { fast: ['Fast', 1, 1.25, 0.5, 10, 0.7], normal: ['Normal', 1, 2, 1, 18, 0.5], high: ['High', 2, 2.5, 2, 30, 1] };
 export const FLOORS = { oak: ['#b08a5e', '#7b5735'], grey: ['#a19c94', '#6d6862'], dark: ['#4a3a30', '#221a16'] };
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -35,28 +37,30 @@ const fading = (m, u) => {
 
 /** Draws the scene without its device lights and keeps that picture (with depth). The lights go on top,
  *  so while only they change, the heavy part does not have to be drawn again. */
-class ScenePass extends Pass {
-  constructor(stage) {
+export class ScenePass extends Pass {
+  constructor(stage, samples = 4) {
     super(); this.stage = stage; this.needsSwap = false;
     const depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType), o = { type: THREE.HalfFloatType };
-    this.base = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: 4, depthTexture }); this.mix = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture }); this.valid = false; this.contact = new Contact(); // both pictures share one depth, so the contact shadows go in on the way from the first to the second
+    this.base = new THREE.WebGLRenderTarget(4, 4, { ...o, samples, depthTexture }); this.mix = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture }); this.valid = false; this.contact = new Contact(); // both pictures share one depth, so the contact shadows go in on the way from the first to the second
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, ao: { value: null }, k: { value: 0 }, sky: { value: null }, s: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t, ao, sky; uniform float k, s; varying vec2 v; void main() { gl_FragColor = texture2D(t, v); if (k > 0.) gl_FragColor.rgb *= 1. - k * (1. - texture2D(ao, v).r); if (s > 0.) gl_FragColor = vec4(gl_FragColor.rgb + texture2D(sky, v).rgb * s * (1. - min(1., gl_FragColor.a)), 1.); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
   }
   setSize(w, h) { this.base.setSize(w, h); this.mix.setSize(w, h); this.contact.setSize(w, h); this.valid = false; }
   copy(r, from, to, k = 0, sky = 0) { const u = this.quad.material.uniforms; u.k.value = k; u.s.value = sky; u.sky.value = sky ? this.stage.cosmos.rt.texture : null; u.ao.value = this.contact.out.texture; u.t.value = from.texture; r.setRenderTarget(to); this.quad.render(r); }
-  render(r, write, read) {
-    const { scene, camera } = this.stage, bg = scene.background, sh = r.shadowMap.autoUpdate, auto = r.autoClear, out = this.stage.adrift;
+  render(r, write, read) { const s = this.stage; this.draw(r, s.camera, !s.still); this.copy(r, this.mix, read); }
+  /** the whole scene as one camera sees it, into `mix` */
+  draw(r, camera, moving) {
+    const { scene } = this.stage, bg = scene.background, sh = r.shadowMap.autoUpdate, auto = r.autoClear, out = this.stage.adrift;
     if (!this.stage.lightsOnly || !this.valid) { if (this.stage.shade > 0) { this.stage.shade--; r.shadowMap.needsUpdate = true; } r.autoClear = true; r.setRenderTarget(this.base); if (out) r.setClearColor('#000', 0); r.render(scene, camera); if (out) r.setClearColor('#000', 1); this.valid = true; if (this.stage.contact) this.contact.render(r, this.base.depthTexture, camera); }
-    if (out) this.stage.cosmos.render(camera, !this.stage.still);
+    if (out) this.stage.cosmos.render(camera, moving);
     r.autoClear = false; r.shadowMap.autoUpdate = false; this.copy(r, this.base, this.mix, this.stage.contact ? 0.9 : 0, out ? this.stage.cosmos.glow : 0);
     scene.background = null; camera.layers.set(LAMP_LAYER); r.render(scene, camera); camera.layers.set(0); scene.background = bg;
-    this.copy(r, this.mix, read); r.shadowMap.autoUpdate = sh; r.autoClear = auto;
+    r.shadowMap.autoUpdate = sh; r.autoClear = auto;
   }
 }
 
 export class Stage {
   constructor(host) {
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }));
+    this.quality = 'normal'; this.fixed = 0; this.photo = null; const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }));
     r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; this.shade = 3; // shadows are only worked out again when something else than the camera moves
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping; r.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -83,7 +87,7 @@ export class Stage {
 
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     this.composer = new EffectComposer(r, rt);
-    this.composer.addPass(new ScenePass(this));
+    const main = new ScenePass(this); this.contacts = main.contact; this.composer.addPass(main);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.5, 1.25); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     new ResizeObserver(() => this.resize()).observe(host); this.resize();
     this.inset = { l: 0, r: 0, b: 0 }; this.dirty = 3; c.onChange = () => { this.roam = performance.now(); this.look(); };
@@ -92,11 +96,14 @@ export class Stage {
   touch(n = 2) { this.shade = Math.max(this.shade, n); this.look(n); }
   /** draw again: only the camera moved */
   look(n = 2) { this.dirty = Math.max(this.dirty || 0, n); }
-  resize() { const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1, px = Math.min(2, devicePixelRatio) * (this.coarse ? 0.5 : 1); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h); this.composer.setPixelRatio(px); this.composer.setSize(w, h); this.cosmos?.setSize(w * px, h * px, px); this.camera.aspect = w / h; this.applyInset(); this.touch(); }
+  /** pixels per point on screen */
+  density() { const [, a, b, , , move] = QUALITY[this.quality]; return this.fixed || Math.min(b, Math.max(a, this.quality === 'high' ? devicePixelRatio * 1.25 : devicePixelRatio)) * (this.coarse ? move : 1); }
+  setQuality(id) { if (!QUALITY[id]) return; this.quality = id; this.coarse = false; this.contacts.samples(QUALITY[id][4]); if (this.area) this.fit(...this.area); this.resize(); }
+  resize() { const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1, px = this.density(); this.renderer.setPixelRatio(px); this.renderer.setSize(w, h); this.composer.setPixelRatio(px); this.composer.setSize(w, h); this.cosmos?.setSize(w * px, h * px, px); this.camera.aspect = w / h; this.applyInset(); this.photo?.layout(); this.touch(); }
   /** a heavy setup is drawn less sharply while things move, and sharply again once they stand still */
   pace(now) {
     const gap = now - (this.drawn || 0); this.drawn = now; if (gap > 250) { this.gap = 16; return; } this.gap = this.gap * 0.7 + Math.min(70, gap) * 0.3;
-    if (!this.coarse && this.gap > 36 && (now - (this.roam || 0) < 200 || document.body.classList.contains('dragging'))) { this.coarse = true; this.resize(); }
+    if (!this.coarse && QUALITY[this.quality][5] < 1 && this.gap > 36 && (now - (this.roam || 0) < 200 || document.body.classList.contains('dragging'))) { this.coarse = true; this.resize(); }
   }
   sharpen() { if (this.coarse) { this.coarse = false; this.drawn = this.roam = 0; this.resize(); } }
   /** keep the desk centred in the part of the screen that is not covered by panels */
@@ -123,7 +130,7 @@ export class Stage {
   }
   /** wall, floor and sunlight around the desks: `sp` is the room from space() in room.js, `box` the space the desks take, `one` when there is only a single desk */
   fit(sp, box, one) {
-    this.area = [sp, box, one]; const x = one ? 0 : (box.x0 + box.x1) / 2, z = one ? 0 : (box.z0 + box.z1) / 2, k = one ? 1 : Math.max(1, (Math.hypot(box.x1 - box.x0, box.z1 - box.z0) / 2 + 0.8) / 2.4), sun = this.sun, c = sun.shadow.camera, px = k > 1.25 ? 4096 : 2048;
+    this.area = [sp, box, one]; const x = one ? 0 : (box.x0 + box.x1) / 2, z = one ? 0 : (box.z0 + box.z1) / 2, k = one ? 1 : Math.max(1, (Math.hypot(box.x1 - box.x0, box.z1 - box.z0) / 2 + 0.8) / 2.4), sun = this.sun, c = sun.shadow.camera, px = Math.min(4096, (k > 1.25 ? 4096 : 2048) * QUALITY[this.quality][3]);
     this.zBack = sp.zBack; this.house(sp, box, x, z);
     if (this.sunAt) sun.position.set(x + this.sunAt[0] * k, 0.7 + this.sunAt[1] * k, z + this.sunAt[2] * k); sun.target.position.set(x, 0.7, z); this.rim.position.set(x + 3 * k, 1.35, z - 2.6 * k); this.rim.target.position.set(x, 0.7, z);
     if (c.right !== 2.4 * k) { Object.assign(c, { left: -2.4 * k, right: 2.4 * k, top: 2.4 * k, bottom: -2.4 * k, far: 9 * k }); c.updateProjectionMatrix(); }
@@ -162,7 +169,7 @@ export class Stage {
     this.renderer.setAnimationLoop((now) => {
       if (this.flight) { const f = this.flight, k = Math.min(1, (now - f.t) / 700), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; this.camera.position.lerpVectors(f.a, f.A, e); this.controls.target.lerpVectors(f.b, f.B, e); this.controls.dirty = true; if (k === 1) this.flight = null; }
       this.controls.flying = !!this.flight; this.walker ? this.walker.step(now) : this.controls.update(now); const running = onFrame?.(now);
-      this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.look(); if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }
+      this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.look(); if (this.photo?.step(now)) return; if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }
       else if ((running || (this.adrift && !this.still)) && now - (this.last || 0) > 30) { this.last = now; this.lightsOnly = true; this.composer.render(); this.lightsOnly = false; } // about 30 times a second
     });
   }

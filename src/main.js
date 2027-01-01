@@ -5,13 +5,14 @@ import { Stage } from './scene/stage.js';
 import { Studio } from './studio.js';
 import { mountUI } from './ui/ui.js';
 import { Clock } from './scene/clock.js';
+import { Photo } from './scene/photo.js';
 import * as store from './store.js';
 import { example } from './example.js';
 
 // panel lettering is drawn on canvases, so the font has to be there first
 await Promise.all(['600', '700', '800'].map((w) => document.fonts.load(`${w} 12px "Archivo Variable"`))).catch(() => {});
 
-const stage = new Stage(document.getElementById('stage')), studio = new Studio(stage), history = new store.History(), clock = new Clock(studio);
+const stage = new Stage(document.getElementById('stage')), studio = new Studio(stage), history = new store.History(), clock = new Clock(studio); studio.photo = new Photo(studio, clock);
 const save = () => store.saveCurrent(studio.state);
 const load = (state) => { studio.load(state); ui.sync(); ui.show(); ui.refreshCards(); };
 const open = (raw) => { load(store.sanitize(structuredClone(raw))); history.push(studio.state); save(); ui.sync(); actions.view('angle'); };
@@ -28,10 +29,7 @@ const actions = {
   play() { clock.toggle(); studio.commit(); },
   open, example: () => open(example()),
   clear() { studio.load(store.sanitize({ ...studio.state, items: [] })); studio.commit(); },
-  picture() {
-    stage.sharpen(); studio.hover = 0; studio.select(0); studio.showFrame(); studio.ring.visible = false; const marks = studio.wires.marked; studio.wires.number(false); studio.wires.update(); stage.composer.render(); studio.ring.visible = true; studio.wires.number(marks);
-    stage.renderer.domElement.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-studio.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
-  },
+  photo() { ui.help(false); ui.menu(false); studio.photo.start(); },
 };
 const ui = mountUI(studio, history, actions, clock);
 studio.on.change = () => { history.push(studio.state); save(); ui.sync(); ui.refreshCards(); };
@@ -50,6 +48,10 @@ const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 
 addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]), select, textarea')) return;
   if (studio.walk.on) { if (e.key === ' ' && !e.repeat) { e.preventDefault(); actions.play(); } return; }
+  if (studio.photo.on) {
+    const C = stage.controls, k = e.key; if (k === 'Escape') { e.preventDefault(); studio.photo.stop(); } else if (!C.enabled || e.metaKey || e.ctrlKey) return;
+    else if (k.startsWith('Arrow') && !e.target.matches('input')) { e.preventDefault(); C.press(e); } else if ('+='.includes(k)) C.zoomBy(-0.22); else if ('-_'.includes(k)) C.zoomBy(0.22); return;
+  }
   const team = studio.team, many = team.on, cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), it = studio.item(studio.sel), step = e.shiftKey ? 0.05 : 0.01, turn = Math.PI / 12, range = e.target.matches('input[type=range]'), nav = !cmd && !e.altKey;
   if (k === ' ' && !cmd && !e.repeat && !e.target.matches('button, summary, a')) { e.preventDefault(); actions.play(); }
   else if (VIEW_KEYS[k] && !cmd && !e.altKey && !e.repeat) studio.setView(VIEW_KEYS[k]);
@@ -61,6 +63,7 @@ addEventListener('keydown', (e) => {
   else if (nav && (k === '-' || k === '_')) stage.controls.zoomBy(0.22);
   else if (nav && k === 'f' && !e.repeat) actions.fit();
   else if (nav && k === 'g' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); studio.walk.start(); }
+  else if (nav && k === 'i' && !e.repeat && !studio.drag && !studio.pull && !studio.haul && !studio.tug && !team.busy) { e.preventDefault(); actions.photo(); }
   else if (nav && k === 'b' && !e.repeat && !studio.link) ui.group.tool();
   else if (nav && k === 'h' && !e.repeat) ui.tuck();
   else if (nav && k === '?') ui.help(true);

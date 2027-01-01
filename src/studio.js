@@ -626,6 +626,6 @@ export class Studio {
     addEventListener('pointerup', (e) => { if (this.link) { if (e.target === el && this.link.a) this.linkStep(e, 'up'); this.stage.controls.enabled = true; down = null; } else if (this.team.busy) this.team.end(); else if (this.drag) this.end(e); else if (this.haul) this.haulEnd(); else if (this.pull) this.pullEnd(); else if (this.tug) this.tugEnd(); else if (down && (!down.i || down.rug) && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && e.target === el) { this.select(down.rug || 0); if (down.n >= 0) this.setAt(down.n); } down = null; });
     el.addEventListener('pointerleave', () => { if (this.hover) { this.hover = 0; this.showFrame(); } });
     addEventListener('pointercancel', (e) => (this.team.busy ? this.team.end(true) : this.haul ? this.haulEnd(true) : this.pull ? this.pullEnd(true) : this.tug ? this.tugEnd(true) : this.end(e, true)));
-    el.addEventListener('dblclick', (e) => { const i = this.pickItem(e.clientX, e.clientY); if (i) this.focus(i); else if (!this.link) this.stage.overview(this.bounds()); });
+    el.addEventListener('dblclick', (e) => { if (this.photo?.on) return; const i = this.pickItem(e.clientX, e.clientY); if (i) this.focus(i); else if (!this.link) this.stage.overview(this.bounds()); });
   }
 }

@@ -57,7 +57,7 @@ export class Navigator {
   begin(kind, e, free) {
     if (this.g) return; this.onStart(); this.halt(); const [x, y] = free ? this.middle() : [e.clientX, e.clientY];
     this.g = { kind, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, dx: x - e.clientX, dy: y - e.clientY, at: kind === 'pan' ? this.grab(x, y) : null, v: new THREE.Vector3(), t: performance.now() }; this.moved = false;
-    if (kind === 'turn') this.pivot.copy(this.centre(x, y)); try { e.target.setPointerCapture?.(e.pointerId); } catch { /* pointer is already gone */ }
+    if (kind === 'turn') { this.pivot.copy(this.centre(x, y)); this.g.tap = this.tapping; } try { e.target.setPointerCapture?.(e.pointerId); } catch { /* pointer is already gone */ }
   }
   drag(e) {
     const g = this.g; if (!g || e.pointerId !== g.id) return; if (!this.moved) { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < CLICK) return; this.moved = true; g.x = e.clientX; g.y = e.clientY; this.mode(g.kind); }

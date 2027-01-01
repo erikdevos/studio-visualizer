@@ -115,6 +115,8 @@ export class Cosmos {
 
   // ------------------------------------------------------------ every frame
   setSize(w, h, px) { const k = px > 1 ? 0.5 : 1; this.rt.setSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); this.u.px.value = Math.max(1, px * k) * 1.05; }
+  /** for a picture of w x h pixels, k times as sharp as the screen */
+  exact(w, h, k) { this.rt.setSize(w, h); this.u.px.value = Math.max(1, k) * 1.05; }
   render(camera, moving) {
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (moving) this.t += dt; const t = (this.u.t.value = this.t), c = this.camera, r = this.r;
     this.u.beat.value = TIME.uPlay.value ? Math.exp(-(TIME.uT.value % 4) * 0.8) : 0.35;

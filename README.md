@@ -13,6 +13,7 @@ Plan a synth studio on a virtual desk, in 3D, in the browser. Built with Three.j
 - Outer space: the desk floats between a planet, drifting rocks and stars, with three skies, and you can float around it. Or a dark version next to a black hole
 - Hide the sidebar with the arrow on its edge (or H) to see more of the studio
 - Gear list as compact rows or cards, with filters for kind, brand and series behind one button
+- Photo mode (key I): pictures up to 4K with a choice of lens, background blur and a turntable video
 - A slim bar for the selected item, with its stands and settings one click away
 - Select several items (Shift + click, or Cmd/Ctrl + drag a box) to move, turn, copy or remove them together
 - Power outlets where yours are, with the length of cable each one needs
@@ -42,6 +43,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor.
 - `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).
 - `src/scene/outlets.js`: power outlets on the walls or in the floor (`state.room.outlets`; empty = one that places itself), and the shortest way for a lead around the desks. `desk.plug` is the outlet chosen for a desk, 0 = the nearest. Desks on the same outlet share it through the strip of the closest desk.
+- `src/scene/photo.js`, `src/ui/photo.js`: photo mode. A picture is the average of 40 to 160 drawings with the camera, sun and lens moved a little; the turntable video is recorded from the screen.
 - `src/scene/walk.js`: walking through the studio at eye height, with collisions.
 - `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
 - `src/scene/clock.js`: one tempo for the whole desk; running lights, beat blinks and level meters are patterns in a shader. In a panel description, give a light its pattern with `chase`, `beat`, `lfo`, `meter` or `steady` (from `kit.js`). `ScenePass` in `stage.js` keeps the drawn scene, so while the clock runs only the lights are redrawn.
