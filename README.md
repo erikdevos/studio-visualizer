@@ -31,7 +31,7 @@ Everything can be undone. To begin again, the save icon at the top has "Clear th
 
 ## Gear
 
-There are 171 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
+There are 172 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
 
 - **Find it:** search by name, brand or series, or filter by kind, brand and series.
 - **My gear:** tap the star on what you own, and the list shows only that.
@@ -257,7 +257,8 @@ A device gets versions through `colors` + `make`; `opt` inside a version can cha
 - `src/models/microkorgxl.js`: Korg microKORG XL (also red and beige) and XL+ (also Black & Black and Black & Red). They share one stepped case on a wider tray.
 - `src/models/volcamix.js`: Korg volca mix. Unlike the other Volcas it is flat, and every socket sits on top.
 - `src/models/vintage.js`: Roland JUNO-60 and JUPITER-8.
-- `src/models/tb303.js`: Roland TB-303 Bass Line.
+- `src/models/tb303.js`: Roland TB-303 Bass Line, and the case, knobs and buttons it shares with the TR-606.
+- `src/models/tr606.js`: Roland TR-606 Drumatix.
 - `src/models/tr808.js`: Roland TR-808 Rhythm Composer, with side pieces of its own and all 18 jacks on the back. The round lettering comes from `boutiques.js`.
 - `src/models/tr909.js`: Roland TR-909 Rhythm Composer, with the hollow side pieces, the back that leans forward and all its sockets.
 - `src/models/boutiques.js`: Roland TR-08, with the case, dock and back that the Roland Boutiques share. The published depth of 130 mm includes the volume knob at the back.

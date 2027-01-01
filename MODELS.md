@@ -18,6 +18,7 @@ Picked from the best-seller lists on Reverb.
 - [x] Korg volca mix
 - [x] Roland JUNO-60, JUPITER-8 (sockets at the back are in the right area, the exact order is not checked)
 - [x] Roland TB-303 (height of the case at the front and back is measured from photos)
+- [x] Roland TR-606 (same case as the TB-303; the published size comes from a search result, the page itself could not be opened)
 - [x] Roland TR-808 (height of the case at the front and back is measured from photos; published total height is 110 mm in the service notes and 105 mm in the owner's manual)
 - [x] Roland TR-909 (the published height of 105 mm is the rear edge, feet included; the front edge, the slope and the height of the knobs are measured from photos)
 - [x] Behringer Proton (424 × 136 × 94 mm is published; the slope of the case follows the other Eurorack-format models)

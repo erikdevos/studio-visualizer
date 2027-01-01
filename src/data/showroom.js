@@ -2,10 +2,10 @@
 // With " | " you choose where the other side of the table starts; otherwise a long row is halved by itself.
 // [title, line below it, devices in the order they stand]; the tables are in the order you walk past them
 export const TABLES = [
-  ['Roland originals', 'The classics of the early eighties', 'roland-tb-303 roland-tr-808 roland-tr-909 | roland-jupiter-8 roland-juno-60'],
+  ['Roland originals', 'The classics of the early eighties', 'roland-tb-303 roland-tr-606 roland-tr-808 roland-tr-909 | roland-jupiter-8 roland-juno-60'],
   ['Moog', 'Semi-modulars and theremins', 'moog-matriarch moog-mother-32 moog-dfam moog-subharmonicon moog-theremini moog-etherwave-theremin'],
   ['Korg Volca', 'The whole family', 'korg-volca-keys korg-volca-bass korg-volca-beats korg-volca-sample korg-volca-fm korg-volca-kick korg-volca-mix korg-volca-drum korg-volca-nubass korg-volca-modular korg-volca-sample2 korg-volca-fm2'],
-  ['Original and remake', 'Side by side, at true scale', 'roland-tb-303 behringer-td-3 moog-dfam behringer-edge moog-subharmonicon behringer-spice | korg-ms20-mini behringer-k-2 moog-mother-32 behringer-crave'],
+  ['Original and remake', 'Side by side, at true scale', 'roland-tb-303 behringer-td-3 roland-tr-606 behringer-rd-6 moog-dfam behringer-edge | moog-subharmonicon behringer-spice korg-ms20-mini behringer-k-2 moog-mother-32 behringer-crave'],
   ['microKORG', 'Every model and every colour', 'korg-microkorg:* korg-microkorg-s korg-microkorg-xl:* korg-microkorg-xl-plus:* korg-microkorg2:*'],
   ['Korg Electribe', 'From 1999 to now', 'korg-electribe-ea-1 korg-electribe-er-1 korg-electribe-es-1 korg-electribe-em-1 korg-electribe-emx-1 korg-electribe-esx-1 korg-electribe-2 korg-electribe-sampler'],
   ['Roland Boutique and AIRA', 'Old sounds in small boxes', 'roland-tr-08 roland-tr-09 roland-tr-06 roland-jx-08 roland-jd-08 roland-aira-s-1 roland-aira-t-8 roland-aira-j-6'],

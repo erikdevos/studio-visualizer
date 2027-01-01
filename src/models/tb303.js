@@ -8,8 +8,8 @@ import { sockets, tools } from './electribes.js';
 const K = 0.1845, W = 300, D = 146, F = D / 2, CASE = '#979897', FACE = '#9fa09f', PLATE = '#adadaa', BLK = '#1c1b1c', INK = '#1d1c1d', ON = '#efeeea', ORANGE = '#e0592a', TOP = '#b4b5b6', CHROME = '#d6d7d8', RED = '#ff2a24';
 const ID = new THREE.Matrix4(), RINGS = (r, h) => [[r, 0, 1], [r * 0.97, h * 0.3, 1], [r * 0.9, h - 0.5, 1], [r * 0.84, h], [0, h]];
 
-/** two-part case: a wide base and a top that stands 2 mm inwards, with a shelf along the front */
-const solid = ({ solid: s }) => {
+/** two-part case, also of the TR-606: a wide base and a top that stands 2 mm inwards, with a shelf along the front */
+export const solid = ({ solid: s }) => {
   s.add(extrudeProfile([[F - 4, 1.2], [F - 4, 5], [-F + 4, 5], [-F + 4, 1.2]], W - 8, -W / 2 + 4, 0.3), ID, rgb(CASE, 0.8));
   s.add(extrudeProfile([[F, 4], [F, 20.5], [-F, 34], [-F, 4]], W, -W / 2, 0.9), ID, rgb(CASE));
   s.add(extrudeProfile([[F - 8.6, 18], [F - 9.6, 30], [-F + 2.2, 43], [-F + 1, 30]], W - 4, -W / 2 + 2, 1), ID, rgb(CASE, 1.04));
@@ -17,37 +17,49 @@ const solid = ({ solid: s }) => {
 };
 
 /** lettering of thin lines with round corners, in photo positions */
-const strokes = (p, at, list, lw, r, c = INK) => { const g = p.g; g.save(); g.strokeStyle = c; g.lineWidth = lw; g.lineCap = 'butt'; g.lineJoin = 'round'; for (const l of list) { const q = l.map(([x, y]) => at(x, y)); if (q.length === 2) { g.beginPath(); g.moveTo(...q[0]); g.lineTo(...q[1]); g.stroke(); } else p.round(q, r); } g.restore(); };
+export const strokes = (p, at, list, lw, r, c = INK) => { const g = p.g; g.save(); g.strokeStyle = c; g.lineWidth = lw; g.lineCap = 'butt'; g.lineJoin = 'round'; for (const l of list) { const q = l.map(([x, y]) => at(x, y)); if (q.length === 2) { g.beginPath(); g.moveTo(...q[0]); g.lineTo(...q[1]); g.stroke(); } else p.round(q, r); } g.restore(); };
 /** "Bass Line": top 97, x-height 110, foot 135 */
 const BASS = (() => {
   const a = 99.5, m = 111, n = 122, b = 133, S = (x) => [[x + 32, m], [x + 2, m], [x + 2, n], [x + 31, n], [x + 31, b], [x, b]];
   return [[[1244.5, 136], [1244.5, a], [1278, a], [1278, 113.5], [1252, 113.5]], [[1268, 113.5], [1281, 113.5], [1281, b], [1250, b]], [[1291, m], [1322, m], [1322, 136]], [[1322, n], [1291.5, n], [1291.5, b], [1322, b]], S(1330), S(1369), [[1428.5, 97], [1428.5, b], [1461, b]], [[1471, 108], [1471, 136]], [[1471, 97], [1471, 102]], [[1483.5, 136], [1483.5, m], [1511, m], [1511, 136]], [[1522, n], [1549.5, n], [1549.5, m], [1521, m], [1521, b], [1551, b]]];
 })();
 
+/** knobs, buttons, lights and print that the TB-303 and the TR-606 share; T: tools(), K: mm per photo pixel */
+export const parts = (p, T, K) => {
+  const { X, Y, at, t, box, g } = T;
+  const H = (y) => at(0, y)[1], line = (pts, w = 0.25, c = INK) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), c, w), put = (x, y, z = 0, a = 0) => p.at(...at(x, y), a).multiply(p.lift(z)), L = (s, x, y, h = 2.1, o) => t(s, x, y, h, { w: 560, ...o });
+  const groove = (y) => { g.fillStyle = 'rgba(40,38,34,.6)'; g.fillRect(0, H(y) - 0.25, p.w, 0.5); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, H(y) + 0.25, p.w, 0.5); };
+  const inv = (s, x, y, w, h = 19, size = 2.9, c = ON, f = BLK) => { box(x - w / 2, y - h / 2, x + w / 2, y + h / 2, { f }); t(s, x, y + 0.6, size, { c, w: 650 }); };
+  /** round hole with a lit floor, and the scale around it */
+  const hole = (x, y, q) => { const [a, b] = at(x, y); g.beginPath(); g.arc(a, b, q + 0.5, 0, 7); g.fillStyle = '#c9c9c6'; g.fill(); g.beginPath(); g.arc(a, b, q, 0, 7); g.fillStyle = '#19191a'; g.fill(); g.beginPath(); g.arc(a, b + 0.3, q - 0.9, 0, 7); g.fillStyle = '#9b9891'; g.fill(); };
+  const scale = (x, y, step, r0, r1, skip) => { const [a, b] = at(x, y); g.strokeStyle = INK; for (let i = -150; i <= 150; i += step) { if (skip && !i) continue; const long = i % 30 === 0, q = (i * Math.PI) / 180, e = long ? r1 : r0 + (r1 - r0) * 0.55; g.lineWidth = long ? 0.42 : 0.32; g.beginPath(); g.moveTo(a + Math.sin(q) * r0, b - Math.cos(q) * r0); g.lineTo(a + Math.sin(q) * e, b - Math.cos(q) * e); g.stroke(); } };
+  /** ribbed metal knob; the pointer is a notch in the edge of the top */
+  const knob = (x, y, q, h, turn) => { const [a, b] = at(x, y), m = put(x, y, 0, (-turn * Math.PI) / 180), up = (dy, z) => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, dy, z)); p.shade(a, b, q * 1.3); p.metal.add(fluteGeo(`tb${q}`, RINGS(q, h), 26), m, rgb(CHROME)); p.solid.add(discGeo(q * 0.8, 0.2), up(0, h - 0.05), rgb(TOP)); p.solid.add(cham(0.55, q * 0.42, 0.2, 0.04), up(q * 0.6, h + 0.1), rgb('#3a3a3c')); p.solid.add(cham(0.6, 0.5, h * 0.5, 0.05), up(q * 0.93, h * 0.45), rgb('#4a4a4c')); };
+  /** selector: broad grip with flat slopes */
+  const selector = (x, y, turn) => { const [a, b] = at(x, y), m = put(x, y, 0, (-turn * Math.PI) / 180), up = (dy, z) => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, dy, z)); p.shade(a, b, 12.5); p.metal.add(discGeo(10, 2.5), m, rgb('#aeb0b2')); p.metal.add(taperGeo(15, 17, 9.6, 18.6, 15), m, rgb('#aeb0b2')); p.solid.add(cham(9.2, 18.2, 0.3, 0.1), up(0, 14.9), rgb('#c2c3c4')); p.solid.add(cham(0.6, 3.2, 0.2, 0.04), up(7.4, 15.15), rgb('#3a3a3c')); };
+  const press = (x, y, w, h) => { const [a, b] = at(x, y), w1 = w * K, h1 = h * K; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(a - w1 / 2 + 0.2, b - h1 / 2 + 0.4, w1 + 0.5, h1 + 0.7); g.fillStyle = '#0e0e0f'; g.fillRect(a - w1 / 2 - 0.25, b - h1 / 2 - 0.25, w1 + 0.5, h1 + 0.5); p.solid.add(taperGeo(w1, h1, w1 - 1.3, h1 - 1.3, 4), p.at(a, b), rgb('#a9a9a7')); };
+  /** red light with a small lens */
+  const led = (x, y, on, m) => { p.led(X(x), Y(y), RED, on, 1.3, m, 1); p.solid.add(discGeo(1.25, 0.9), put(x, y), rgb('#7d1512')); };
+  return { H, line, put, L, groove, inv, hole, scale, knob, selector, press, led };
+};
+
+/** back of the case; list: the sockets, dc and sw: middle of the power socket and of the sync switch, in % seen from the front */
+export const back = (list, dc, sw) => (q) => {
+  q.line([[0, 70.5], [100, 70.5]], 'rgba(30,30,32,.55)', 0.35); // the seam runs through the middle of the sockets
+  sockets(list, { v: 70.5, jack: '#c3c6c8' })(q);
+  const box = (x, w, h, o) => { const u = 100 - x, a = (w / 2 / q.w) * 100, b = (h / 2 / q.l) * 100; q.box(u - a, 70.5 - b, u + a, 70.5 + b, o); };
+  box(dc, 10, 10, { f: '#0c0c0d', r: 0.4 }); q.ring(100 - dc, 70.5, 2.9, '#2f3032', 0.5).dot(100 - dc, 70.5, 1.1, '#b9bcbe');
+  box(sw, 15, 8, { f: '#a2a29f', r: 0.3 }); box(sw, 12.5, 6, { f: '#09090a', r: 0.3 }); q.box(100.5 - sw, 64, 102 - sw, 77, { f: '#2c2d2f', r: 0.3 });
+};
+
 export const TB303 = { 'roland-tb-303': {
   size: [W, D, 30, 43], tall: 55, verified: true,
   opt: {
     body: FACE, ppm: 10, metal: 0.18, solid, deck: [43, 2.4, 30, D - 9.8, W - 5], rearWidth: W,
-    rear: (q) => {
-      q.line([[0, 70.5], [100, 70.5]], 'rgba(30,30,32,.55)', 0.35); // the seam runs through the middle of the sockets
-      sockets([['din', 19.8], ['big', 4.9], ['j', 73.3], ['j', 77.7], ['big', 82.8], ['big', 88.6]], { v: 70.5, jack: '#c3c6c8' })(q);
-      const box = (x, w, h, o) => { const u = 100 - x, a = (w / 2 / q.w) * 100, b = (h / 2 / q.l) * 100; q.box(u - a, 70.5 - b, u + a, 70.5 + b, o); };
-      box(94, 10, 10, { f: '#0c0c0d', r: 0.4 }); q.ring(6, 70.5, 2.9, '#2f3032', 0.5).dot(6, 70.5, 1.1, '#b9bcbe');
-      box(11.7, 15, 8, { f: '#a2a29f', r: 0.3 }); box(11.7, 12.5, 6, { f: '#09090a', r: 0.3 }); q.box(100 - 11.2, 64, 100 - 9.7, 77, { f: '#2c2d2f', r: 0.3 });
-    },
+    rear: back([['din', 19.8], ['big', 4.9], ['j', 73.3], ['j', 77.7], ['big', 82.8], ['big', 88.6]], 94, 11.7),
   },
   draw: (p) => {
-    const P = plan(p, 20, 27, 1615, 725, { bg: FACE, ink: INK }), T = tools(p, P, K, { ink: INK, st: 'normal', w: 560, led: RED }), { X, Y, at, t, box, g } = T;
-    const H = (y) => at(0, y)[1], line = (pts, w = 0.25, c = INK) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), c, w), put = (x, y, z = 0, a = 0) => p.at(...at(x, y), a).multiply(p.lift(z)), L = (s, x, y, h = 2.1, o) => t(s, x, y, h, { w: 560, ...o });
-    const groove = (y) => { g.fillStyle = 'rgba(40,38,34,.6)'; g.fillRect(0, H(y) - 0.25, p.w, 0.5); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, H(y) + 0.25, p.w, 0.5); };
-    const inv = (s, x, y, w, h = 19, size = 2.9, c = ON, f = BLK) => { box(x - w / 2, y - h / 2, x + w / 2, y + h / 2, { f }); t(s, x, y + 0.6, size, { c, w: 650 }); };
-    /** round hole with a lit floor, and the scale around it */
-    const hole = (x, y, q) => { const [a, b] = at(x, y); g.beginPath(); g.arc(a, b, q + 0.5, 0, 7); g.fillStyle = '#c9c9c6'; g.fill(); g.beginPath(); g.arc(a, b, q, 0, 7); g.fillStyle = '#19191a'; g.fill(); g.beginPath(); g.arc(a, b + 0.3, q - 0.9, 0, 7); g.fillStyle = '#9b9891'; g.fill(); };
-    const scale = (x, y, step, r0, r1, skip) => { const [a, b] = at(x, y); g.strokeStyle = INK; for (let i = -150; i <= 150; i += step) { if (skip && !i) continue; const long = i % 30 === 0, q = (i * Math.PI) / 180, e = long ? r1 : r0 + (r1 - r0) * 0.55; g.lineWidth = long ? 0.42 : 0.32; g.beginPath(); g.moveTo(a + Math.sin(q) * r0, b - Math.cos(q) * r0); g.lineTo(a + Math.sin(q) * e, b - Math.cos(q) * e); g.stroke(); } };
-    /** ribbed metal knob; the pointer is a notch in the edge of the top */
-    const knob = (x, y, q, h, turn) => { const [a, b] = at(x, y), m = put(x, y, 0, (-turn * Math.PI) / 180), up = (dy, z) => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, dy, z)); p.shade(a, b, q * 1.3); p.metal.add(fluteGeo(`tb${q}`, RINGS(q, h), 26), m, rgb(CHROME)); p.solid.add(discGeo(q * 0.8, 0.2), up(0, h - 0.05), rgb(TOP)); p.solid.add(cham(0.55, q * 0.42, 0.2, 0.04), up(q * 0.6, h + 0.1), rgb('#3a3a3c')); p.solid.add(cham(0.6, 0.5, h * 0.5, 0.05), up(q * 0.93, h * 0.45), rgb('#4a4a4c')); };
-    /** selector: broad grip with flat slopes */
-    const selector = (x, y, turn) => { const [a, b] = at(x, y), m = put(x, y, 0, (-turn * Math.PI) / 180), up = (dy, z) => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, dy, z)); p.shade(a, b, 12.5); p.metal.add(discGeo(10, 2.5), m, rgb('#aeb0b2')); p.metal.add(taperGeo(15, 17, 9.6, 18.6, 15), m, rgb('#aeb0b2')); p.solid.add(cham(9.2, 18.2, 0.3, 0.1), up(0, 14.9), rgb('#c2c3c4')); p.solid.add(cham(0.6, 3.2, 0.2, 0.04), up(7.4, 15.15), rgb('#3a3a3c')); };
+    const P = plan(p, 20, 27, 1615, 725, { bg: FACE, ink: INK }), T = tools(p, P, K, { ink: INK, st: 'normal', w: 560, led: RED }), { X, Y, at, t, box, g } = T, { H, line, L, groove, inv, hole, scale, knob, selector, press, led } = parts(p, T, K);
 
     // top strip
     for (const x of [422, 1175.6]) line([[x, 32], [x, 150]], 0.6); groove(165);
@@ -68,9 +80,7 @@ export const TB303 = { 'roland-tb-303': {
 
     // lower plate in its raised frame
     box(20, 404, 1635, 752, { f: '#9b9c9b' }); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, H(405), p.w, 0.7); { const [a, b] = at(37, 418), [c, d] = at(1615, 742); g.fillStyle = '#2a2826'; g.fillRect(a, b, c - a, d - b); g.fillStyle = PLATE; g.fillRect(a + 0.5, b + 0.7, c - a - 1, d - b - 1); } for (let i = 0; i < 2600; i++) { const [a, b] = at(40 + p.rnd() * 1572, 424 + p.rnd() * 314); g.fillStyle = p.rnd() > 0.5 ? 'rgba(255,255,255,.28)' : 'rgba(90,88,84,.16)'; g.fillRect(a, b, 0.35, 0.35); }
-    const fr = (a, b, c, d) => box(a, b, c, d, { s: INK, lw: 0.28 }), press = (x, y, w, h) => { const [a, b] = at(x, y), w1 = w * K, h1 = h * K; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(a - w1 / 2 + 0.2, b - h1 / 2 + 0.4, w1 + 0.5, h1 + 0.7); g.fillStyle = '#0e0e0f'; g.fillRect(a - w1 / 2 - 0.25, b - h1 / 2 - 0.25, w1 + 0.5, h1 + 0.5); p.solid.add(taperGeo(w1, h1, w1 - 1.3, h1 - 1.3, 4), p.at(a, b), rgb('#a9a9a7')); };
-    /** red light with a small lens */
-    const led = (x, y, on, m) => { p.led(X(x), Y(y), RED, on, 1.3, m, 1); p.solid.add(discGeo(1.25, 0.9), put(x, y), rgb('#7d1512')); };
+    const fr = (a, b, c, d) => box(a, b, c, d, { s: INK, lw: 0.28 });
     for (const [a, b] of [[46, 201], [1448, 1604]]) { fr(a, 427, b, 546); fr(a, 551, b, 736); } fr(206, 551, 363, 736); g.fillStyle = PLATE; { const [a, b] = at(207, 612), [c, d] = at(1441, 735); g.fillRect(a, b, c - a, d - b); } fr(206, 427, 1442.5, 736); line([[206, 549], [363, 549]], 0.28);
     fr(51, 435, 93, 458); fr(96, 435, 197, 458); t('D.C.', 73, 447, 3, { it: 'italic ', w: 600 }); L('BAR RESET', 146.5, 447, 2.55); L('PATTERN CLEAR', 123, 477.5, 2.45); press(125, 512, 67, 34); L('RUN', 97, 567.5, 2.1); L('BATTERY', 166, 567.5, 2.1); led(125, 567, true, steady); press(125, 622, 101, 67); L('RUN/STOP', 122.5, 683.5, 2.55);
     box(207, 427.5, 363.5, 546, { f: BLK }); L('PITCH MODE', 285.5, 441.5, 3.15, { c: ON, w: 680 }); led(287, 467.5, false); press(286, 512, 64, 32); L('FUNCTION', 266, 567.5, 2.95); led(337, 567, true, steady); L('NORMAL|MODE', 326, 602, 2.4); press(253, 622, 33, 66); inv('BAR', 252, 683.5, 46, 22, 2.9);

@@ -30,6 +30,7 @@ import { MICROKORGS } from './microkorgs.js';
 import { MICROKORG_XLS } from './microkorgxl.js';
 import { VINTAGE } from './vintage.js';
 import { TB303 } from './tb303.js';
+import { TR606 } from './tr606.js';
 import { TR808 } from './tr808.js';
 import { TR909 } from './tr909.js';
 import { BOUTIQUES } from './boutiques.js';
@@ -40,7 +41,7 @@ import { LMDRUM } from './lmdrum.js';
 import { THEREMINS } from './theremins.js';
 import { VOLCAMIX } from './volcamix.js';
 
-export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS, ...ELECTRIBES, ...MICROKORGS, ...MICROKORG_XLS, ...VINTAGE, ...TB303, ...TR808, ...TR909, ...BOUTIQUES, ...EUROS, ...LMDRUM, ...THEREMINS, ...MOOGS, ...MATRIARCH, ...VOLCAMIX };
+export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS, ...ELECTRIBES, ...MICROKORGS, ...MICROKORG_XLS, ...VINTAGE, ...TB303, ...TR606, ...TR808, ...TR909, ...BOUTIQUES, ...EUROS, ...LMDRUM, ...THEREMINS, ...MOOGS, ...MATRIARCH, ...VOLCAMIX };
 const def = (id, size, opt, draw) => { DEVICES[id] = { size, opt, draw }; };
 
 
