@@ -24,19 +24,13 @@ import { MIXERS } from './mixers.js';
 import { DIGIS } from './digis.js';
 import { GROOVES } from './grooves.js';
 import { TEENAGE } from './teenage.js';
+import { MONOTRONS } from './monotrons.js';
 
-export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE };
+export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS };
 const def = (id, size, opt, draw) => { DEVICES[id] = { size, opt, draw }; };
 
 
 // ---------------------------------------------------------------- Korg small boxes
-def('korg-nts3', [130, 129, 38, 38], { body: '#121314', base: ['#8f2f28', 16] }, (p) => { p.bg('#121314').ink = '#d9b678'; p.txt('KORG', 14, 7, 5, { w: 800 }).txt('kaoss pad', 82, 7, 4, { w: 700 }).scr(37, 6, 60, 15, { t: 'FX.01', c: '#ff5a45' }).k(R(12, 70, 4), 25, 'sm:8').k(90, 22, 'lit:9').box(6, 36, 80, 94, { f: '#1a1b1d', s: '#d9b678', lw: 1.4, r: 4 }).b([90], 45, 11, 11, { c: '#1a1b1d', frame: '#d9b678', t: 1 }).b([90], 62, 11, 11, { c: '#1a1b1d', frame: '#d9b678', t: 1 }).b([90], 79, 11, 11, { c: '#1a1b1d', frame: '#d9b678', t: 1 }); });
-const mono = (bg, ac, name, u, extra) => (p) => { p.bg(bg).ink = ac === '#111' ? '#111' : '#f1f1ee'; p.txt('KORG', 9, 8, 3.6, { w: 800 }).txt(name, 21, 18, 5.4, { w: 750, c: ac }); extra?.(p); for (let i = 0; i < 14; i++) p.line([[66 + i * 2.4, 4], [62 + i * 2.4, 26]], '#050506', 0.9); p.k(u, 43, 'sm:8.5', 'RATE INT PITCH CUTOFF PEAK').box(4, 62, 96, 96, { f: '#0a0a0b', r: 1 }).touch(24, 65, 92, 93, 10, { c: '#0f1012', bc: '#e9e9e6', line: '#cfd0cd' }); };
-const M = [120, 72, 22, 28];
-def('korg-monotron', M, { body: '#1b1c1e' }, mono('#1d1e20', '#f1f1ee', 'monotron', R(30, 92, 5), (p) => p.k(43, 43, 'sm:8.5:#e0563c')));
-def('korg-monotron-delay', M, { body: '#19162b' }, mono('#1e1a35', '#f04a6b', 'monotron DELAY', R(42, 92, 4), (p) => { for (const r of [6, 9, 12, 15]) p.ring(22, 45, r, '#f04a6b', 0.35); p.k(22, 45, 'sm:9:#e6b72e'); }));
-def('korg-monotron-duo', M, { body: '#154055' }, mono('#1c4e66', '#f1f1ee', 'monotron DUO', R(10, 92, 5), (p) => p.box(28, 33, 42, 54, { f: '#e6b72e' })));
-def('korg-monotribe', [206, 145, 50, 60], { body: '#232426' }, (p) => { p.bg('#292a2c').txt('monotribe', 20, 7, 8, { w: 750 }).txt('KORG', 88, 7, 5, { w: 800 }); p.k([10, 27, 44], 25, 'wht:13', 'VCO CUTOFF PEAK').k([60, 72, 84, 94], 25, 'wtop:10', 'LFO INT TEMPO VOL').t([12, 24, 36], 45, 'WAVE EG RIBBON').k([55, 67, 79], 45, 'sm:9', 'BD SD HH'); for (const v of [62, 78]) p.b(R(7, 38, 5), v, 10, 9, { c: '#3d3f42' }); p.touch(48, 58, 96, 92, 10, { c: '#17181a', bc: '#e9e9e6', line: '#cfd0cd' }); });
 def('korg-drumlogue', [344, 162, 38, 57], { body: '#1c1d1f', cheeks: ['#17181a', 4] }, (p) => { p.bg('#1e1f21').txt('KORG', 5, 7, 6, { w: 800 }).txt('drumlogue', 17, 7, 6, { w: 600 }); for (const v of [24, 44, 64]) p.k(R(6, 62, 8), v, 'blk:12', v === 24 ? 'BD SD LT HT CH OH RS CP' : '', { size: 1.8 }); p.scr(68, 6, 86, 22, { t: ['Acid House', 'BPM 128.0'], c: '#eaf2ff', bg: '#07080a' }).k([92], 14, 'blk:14').k(R(70, 94, 4), 40, 'sm:9', 'DELAY REVERB DRIVE VOL').b(R(68, 94, 5), 58, 11, 6).b(R(68, 94, 5), 69, 11, 6).b(R(6, 94, 16), 87, 15, 15, { c: '#d9dbd9', lit: R(0, 15, 16).map((i) => (i % 4 ? 0 : 0.7)) }); });
 
 // ---------------------------------------------------------------- keyboards

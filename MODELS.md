@@ -22,7 +22,7 @@ Picked from the best-seller lists on Reverb.
 
 - [x] 5. Behringer Swing, MS-1 MKII, BCR32
 - [x] 6. Behringer Poly D, DeepMind 12, DeepMind 12D
-- [ ] 7. Korg NTS-3, monotron, monotron DELAY, monotron DUO, monotribe
+- [x] 7. Korg NTS-3, monotron, monotron DELAY, monotron DUO, monotribe
 - [ ] 8. Korg drumlogue, prologue-16
 - [ ] 9. Korg opsix, wavestate, modwave
 

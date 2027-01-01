@@ -238,7 +238,8 @@ A device gets versions through `colors` + `make`; `opt` inside a version can cha
 - `src/models/fm1.js`: M-VAVE FM-1 in seven colours.
 - `src/models/korgs.js`: MS-20 mini, MS-20 FS, MS-10, SQ-1 and the Kaoss Pads.
 - `src/models/circuits.js`: Novation Circuit Tracks and Rhythm.
-- `src/models/nts.js`: Korg NTS-1 and mkII.
+- `src/models/nts.js`: Korg NTS-1, NTS-1 mkII and NTS-3.
+- `src/models/monotrons.js`: Korg monotron, monotron DELAY and monotron DUO, which share one case, and the monotribe.
 - `src/models/logues.js`: Korg monologue and minilogue series.
 - `src/models/drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share.
 - `src/models/b2600.js`: Behringer 2600 in three versions.
