@@ -8,11 +8,11 @@ export const LIT = { value: 1 };
 const u = { uT: { value: 0 }, uPlay: { value: 0 }, uLit: LIT };
 /** the position in steps (uT, four to a beat) and whether it runs (uPlay), for whatever else moves along */
 export const TIME = u;
-/** let a material follow that switch. Panels: whatever glows on them turns dark; plain glowing parts: down to `rest` */
+/** let a material follow that switch. Panels: whatever glows on them turns dark, and daylight on a lit screen counts for less, or its text would drown; plain glowing parts: down to `rest` */
 export const follow = (m, rest = 0.02) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uLit = LIT; s.uniforms.uRest = { value: rest }; s.fragmentShader = 'uniform float uLit, uRest;\n' + s.fragmentShader
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_EMISSIVEMAP\n  diffuseColor.rgb *= 1. - (1. - uLit) * .96 * smoothstep(.002, .02, max(emissiveColor.r, max(emissiveColor.g, emissiveColor.b))); totalEmissiveRadiance *= uLit;\n#endif')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_EMISSIVEMAP\n  diffuseColor.rgb *= 1. - mix(.96, .6, uLit) * smoothstep(.002, .02, max(emissiveColor.r, max(emissiveColor.g, emissiveColor.b))); totalEmissiveRadiance *= uLit;\n#endif')
       .replace('#include <opaque_fragment>', '#ifndef USE_EMISSIVEMAP\n  outgoingLight *= mix(uRest, 1., uLit);\n#endif\n#include <opaque_fragment>');
   };
   return m;
@@ -20,6 +20,16 @@ export const follow = (m, rest = 0.02) => {
 
 /** what a light does while the clock runs */
 export const KIND = { steady: 0, chase: 1, beat: 2, lfo: 3, meter: 4 };
+
+/** how bright a light is at position t while the clock runs; the shader below does the same sum */
+export function level(k, a, b, rest, c, t) {
+  const hash = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }, mod = (x, y) => x - y * Math.floor(x / y);
+  if (k > 3.5) return a <= Math.max(0.94 * Math.exp(-mod(t, 4) * 0.55), (0.35 + 0.4 * hash(Math.floor(t) + c)) * Math.exp(-mod(t, 1) * 0.8)) ? 1 : 0;
+  if (k > 2.5) return 0.5 + 0.5 * Math.cos(Math.PI * 2 * (t / b + a));
+  if (k > 1.5) return Math.max(c, Math.exp(-mod(t - a + b, b) * 0.8));
+  if (k > 0.5) { const d = Math.floor(a / 256), i = a - d * 256, p = Math.floor(mod(t / d, b)), q = mod(p + b - 1, b); return p === i ? 1 : Math.max(c, q === i ? 0.55 * Math.exp(-mod(t / d, 1) * d * 5) : 0); }
+  return rest;
+}
 
 const vert = `
 attribute vec3 color; attribute vec4 aL, aU; uniform float uT, uPlay, uLit; varying vec3 vC; varying vec3 vU; varying float vI;

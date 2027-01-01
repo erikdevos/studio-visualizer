@@ -3,12 +3,15 @@ import * as THREE from 'three';
 import { wood } from '../scene/textures.js';
 import { bar } from '../scene/desk.js';
 import { follow } from '../scene/clock.js';
+import { Shine } from '../scene/spill.js';
+import { finish as made } from '../scene/finish.js';
 
 // What fits where. Every stand has holds(v, options): does a device fit this one? And take(v): the options a new one needs for it, or null.
 // v = { t: type, w, d: footprint in mm, u: rack units, mount: has its own rack plate }
 const up10 = (x) => Math.ceil(x / 10) * 10;
 const mm = (v) => v / 1000;
-const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, ...o });
+/** in metres, so a texture needs to know that there are a thousand millimetres in one */
+const std = ({ roughness: k = 0.5, metalness: q = 0, ...o }) => made(new THREE.MeshStandardMaterial(o), { unit: 1000, coat: [k, q >= 0.6 ? 0.9 : q >= 0.35 ? q * 0.5 : q * 0.2, o.map ? 0.1 : q >= 0.6 ? 0.25 : 0.5, q >= 0.6 ? 1 : 0] });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
 const box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
 export const rbox = (w, h, d, r, m, x = 0, y = 0, z = 0) => { // rounded box standing on y
@@ -231,7 +234,7 @@ lamp('lamp-floor', {
 
 // ---------------------------------------------------------------- extras
 const screenTex = (() => { let t; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = 768; c.height = 432; const g = c.getContext('2d'); g.fillStyle = '#1b1d20'; g.fillRect(0, 0, 768, 432); g.fillStyle = '#26292d'; g.fillRect(0, 0, 768, 26); g.fillRect(0, 26, 110, 270); const P = ['#d8412f', '#e98a2b', '#e8c53a', '#8fb35a', '#4b8fd6', '#a63f99', '#3ea58a', '#c9aa7e']; for (let r = 0; r < 8; r++) { g.fillStyle = P[r]; g.fillRect(4, 32 + r * 33, 6, 27); g.fillStyle = '#8a8f94'; g.fillRect(18, 40 + r * 33, 52, 4); let x = 114; while (x < 760) { const w = 30 + ((r * 53 + x * 7) % 5) * 26, on = (x * 3 + r * 17) % 7 > 1; if (on) { g.globalAlpha = 0.85; g.fillStyle = P[r]; g.fillRect(x, 32 + r * 33, w - 3, 27); g.globalAlpha = 0.5; g.fillStyle = '#111'; for (let i = 3; i < w - 6; i += 3) { const h = 3 + Math.abs(Math.sin(i * 0.7 + r) * 16); g.fillRect(x + i, 46 + r * 33 - h / 2, 1.5, h); } g.globalAlpha = 1; } x += w; } } for (let i = 0; i < 14; i++) { g.fillStyle = '#26292d'; g.fillRect(6 + i * 54, 304, 50, 122); g.fillStyle = '#3ea58a'; const h = 20 + ((i * 37) % 70); g.fillRect(44 + i * 54, 420 - h, 6, h); g.fillStyle = '#c9ccd0'; g.fillRect(18 + i * 54, 400 - h * 0.8, 16, 6); } g.fillStyle = '#fff'; g.fillRect(372, 26, 1.5, 270); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }; })();
-const display = (w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), follow(new THREE.MeshBasicMaterial({ map: screenTex(), color: '#c4c4c4' }))); return m; };
+const display = (w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), follow(new THREE.MeshBasicMaterial({ map: screenTex(), color: '#c4c4c4' }))); m.geometry.shine = new Shine(); m.geometry.shine.add([0, 0, 0], [0, 0, 1], [0.7, 0.85, 1], w * h * 0.55, { rest: 1 }); return m; };
 add('screen-27', { name: 'Monitor screen', note: 'Showing your DAW', cat: 'extra', opt: { w: 610, color: '#1d1e20' }, ranges: { w: [480, 900] }, colors: ['#1d1e20', '#b9bcbf'], size: (o) => [o.w, 200, o.w * 0.58 + 120],
   build: (o) => { const g = new THREE.Group(), W = mm(o.w), H = W * 0.58, m = std({ color: o.color, metalness: 0.4 }); g.add(rbox(0.24, 0.01, 0.19, 0.004, m), rbox(0.05, 0.25, 0.016, 0.004, m, 0, 0.01, -0.05)); g.add(rbox(W, H, 0.028, 0.006, m, 0, 0.115, -0.02)); const s = display(W - 0.014, H - 0.016); s.position.set(0, 0.115 + H / 2, -0.0052); g.add(s); return { group: g }; } });
 add('laptop', { name: 'Laptop', note: '14-inch', cat: 'extra', opt: { color: '#8d9092' }, colors: ['#8d9092', '#1d1e20'], size: () => [312, 290, 215],

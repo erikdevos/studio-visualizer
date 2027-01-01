@@ -9,11 +9,12 @@ import { BOX, PANELS, defaultBox } from './scene/softbox.js';
 import { WALLS, COVERS, defaultWalls } from './scene/walls.js';
 import { ROOM, SIZES } from './scene/room.js';
 import { SKIES } from './scene/cosmos.js';
+import { WINDOWS } from './scene/daylight.js';
 import { MAX_OUTLETS, OUTLET_ON, OUTLET_Y } from './scene/outlets.js';
 
 const KEY = 'studio-planner.current', SAVED = 'studio-planner.saved';
 export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', plug: 0, sockets: 0, strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
-export const defaultRoom = () => ({ light: 0.55, size: 'fit', sky: 'nebula', w: 0, d: 0, x: 0, h: 330, ceil: true, spot: 'wall', outlets: [], walls: defaultWalls(), floor: 'oak', box: defaultBox() });
+export const defaultRoom = () => ({ light: 0.55, win: 'panes', size: 'fit', sky: 'nebula', w: 0, d: 0, x: 0, h: 330, ceil: true, spot: 'wall', outlets: [], walls: defaultWalls(), floor: 'oak', box: defaultBox() });
 export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true, contact: true }, items: [] });
 
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -39,7 +40,7 @@ function cleanDesk(D) {
 export function sanitize(raw) {
   const s = empty(), M = raw?.room || {}; s.desk = cleanDesk(raw?.desk);
   s.desks = (Array.isArray(raw?.desks) ? raw.desks : []).slice(0, MAX_DESKS - 1).map(cleanDesk); s.shape = raw?.shape === 'free' ? 'free' : one(raw?.shape, ARRANGE, 'side');
-  s.room = { light: num(M.light, 0, 1, s.room.light), spot: M.spot === 'center' ? 'center' : 'wall', walls: wallsOf(M.walls, M.wall), floor: one(M.floor, FLOORS, s.room.floor), box: boxOf(M.box) };
+  s.room = { light: num(M.light, 0, 1, s.room.light), win: one(M.win, WINDOWS, s.room.win), spot: M.spot === 'center' ? 'center' : 'wall', walls: wallsOf(M.walls, M.wall), floor: one(M.floor, FLOORS, s.room.floor), box: boxOf(M.box) };
   const size = (k) => (M[k] ? num(M[k], ...ROOM[k], 0) : 0); Object.assign(s.room, { size: one(M.size, SIZES, 'fit'), sky: one(M.sky, SKIES, 'nebula'), w: size('w'), d: size('d'), x: num(M.x, -600, 600, 0), ceil: M.ceil !== false, h: num(M.h, ...ROOM.h, s.room.box.on ? Math.max(330, s.room.box.height + 38) : 330) }); // w, d = 0: as big as the desks need
   s.room.outlets = outletsOf(M.outlets); for (const d of [s.desk, ...s.desks]) if (!s.room.outlets.some((o) => o.i === d.plug)) d.plug = 0;
   s.tempo = { bpm: Math.round(num(raw?.tempo?.bpm, ...BPM, 120)), on: raw?.tempo?.on !== false };

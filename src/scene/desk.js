@@ -1,6 +1,7 @@
 // Desk layouts, tops and legs. All values in metres unless noted.
 import * as THREE from 'three';
 import { wood } from './textures.js';
+import { finish } from './finish.js';
 
 export const LAYOUTS = {
   small: { name: 'Small', w: 120, d: 60, min: [80, 50], max: [140, 80] },
@@ -22,9 +23,9 @@ const T = 0.028; // top thickness
 
 export function topMaterial(desk, repeat = 1.2) {
   const t = TOPS[desk.mat] || TOPS.oak;
-  if (!t.tex) return new THREE.MeshStandardMaterial({ color: t.color || desk.color, roughness: 0.42 });
+  if (!t.tex) return finish(new THREE.MeshStandardMaterial({ color: t.color || desk.color }), { unit: 1000, coat: [0.36, 0, 0.3, 0] });
   const map = wood(...t.tex).clone(); map.repeat.set(1 / repeat, 2 / repeat); map.needsUpdate = true;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.55 });
+  return finish(new THREE.MeshStandardMaterial({ map }), { unit: 1000, coat: [0.44, 0, 0.25, 0] });
 }
 
 const slab = (shape, mat, y, t = T) => {
@@ -47,7 +48,7 @@ export const bar = (a, b, r, mat, square) => {
 export function buildDesk(desk) {
   const g = new THREE.Group(), W = desk.w / 100, D = desk.d / 100, H = desk.h / 100, mat = topMaterial(desk), y0 = H - T;
   const x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, surfaces = [], side = desk.side === 'l' ? -1 : 1;
-  const metal = new THREE.MeshStandardMaterial({ color: desk.legColor, roughness: 0.38, metalness: 0.55 });
+  const metal = finish(new THREE.MeshStandardMaterial({ color: desk.legColor }), { unit: 1000, coat: [0.48, 0.15, 0.8, 0] });
   let feet = [[x0, x1, z0, z1]]; const back = [[x0, x1]];
 
   if (desk.layout === 'corner') {
@@ -83,7 +84,7 @@ export function buildDesk(desk) {
     } else if (desk.legs === 'hairpin') {
       for (const x of xs) for (const z of solo ? [F] : [B, F]) { const sx = x === L ? -1 : 1, sz = z === F ? 1 : -1; g.add(bar([x + sx * 0.03, 0, z + sz * 0.03], [x - sx * 0.05, y0, z], 0.006, metal), bar([x + sx * 0.03, 0, z + sz * 0.03], [x, y0, z - sz * 0.05], 0.006, metal), bar([x + sx * 0.03, 0, z + sz * 0.03], [x, y0, z], 0.006, metal)); const p = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.004, 0.13), metal); p.position.set(x - sx * 0.02, y0 - 0.002, z - sz * 0.02); g.add(p); }
     } else if (desk.legs === 'trestle') {
-      const wm = new THREE.MeshStandardMaterial({ color: desk.legColor, roughness: 0.65 });
+      const wm = finish(new THREE.MeshStandardMaterial({ color: desk.legColor }), { unit: 1000, coat: [0.62, 0, 0.4, 0] });
       const list = solo ? [(a + b) / 2] : [L + 0.12, Rr - 0.12];
       for (const x of list) { const zb = solo ? F - 0.45 : B; for (const z of [zb + 0.04, F - 0.04]) for (const s of [-1, 1]) g.add(bar([x + s * 0.16, 0, z], [x + s * 0.025, y0, z], 0.016, wm, 1)); g.add(bar([x, y0 - 0.03, zb], [x, y0 - 0.03, F], 0.024, wm, 1)); for (const s of [-1, 1]) g.add(bar([x + s * 0.115, 0.25, zb + 0.04], [x + s * 0.115, 0.25, F - 0.04], 0.012, wm, 1)); }
     } else if (desk.legs === 'stand') {

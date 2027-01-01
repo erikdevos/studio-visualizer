@@ -103,7 +103,7 @@ Fill in your own numbers, such as the sockets on your power strip. It counts soc
 - **Size:** a room that fits your desks, your own size from 2 to 12 metres, or an open space without walls. The ceiling is 2.1 to 5 metres high, or left out.
 - **Walls:** each of the four walls in plaster, brick, concrete or wood slats, in any colour, with curtains, foam tiles, fabric panels or wood diffusers on them.
 - **Floor:** oak, grey or dark, and five carpets to lay under the desk.
-- **Light:** daylight from night to full sun, and softboxes on the ceiling with adjustable size, height, colour and softness.
+- **Light:** daylight from night to full sun, straight in or through a window, blinds or leaves, and softboxes on the ceiling with adjustable size, height, colour and softness. LEDs and screens shine on the gear around them, the desk and the wall, and light bounces off whatever stands next to it.
 - **Outer space:** the desk floats between a planet, drifting rocks and stars, under one of three skies, or next to a black hole.
 
 ## Tempo and lights
@@ -220,8 +220,13 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/outlets.js`: power outlets on the walls or in the floor (`state.room.outlets`; empty = one that places itself), and the shortest way for a lead around the desks. `desk.plug` is the outlet chosen for a desk, 0 = the nearest. Desks on the same outlet share it through the strip of the closest desk.
 - `src/scene/room.js`: `space()` works out the room from `state.room` (`size`: fit, own, open or space; `w`, `d` and `h` in cm, 0 = as big as the desks need; `x` = desks left or right of the middle; `ceil`) and the desks in it. An open space fades into the backdrop (`fading()` in `stage.js`).
 - `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
+- `src/scene/daylight.js`: what the sun shines through (`state.room.win`). A few lines in the shader of every material follow the sunlight back to a window that isn't drawn, so its pattern stays sharp in a room of any size. It only counts while the studio is drawn, not in the device viewer or the showroom.
+- `src/scene/lines.js`: LED strips as one line of light instead of a row of bulbs. It uses the area lights of Three.js with a sum of its own.
+- `src/scene/mirror.js`: what the gear reflects: a small, simple copy of the room with its colours, window, softboxes and strips, drawn again when one of those changes.
 - `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
-- `src/scene/contact.js`: contact shadows where things meet, worked out from the depth of the picture (`state.view.contact`).
+- `src/scene/contact.js`: contact shadows where things meet, and the light that bounces off what is next to it, both worked out from the finished picture (`state.view.contact`).
+- `src/scene/spill.js`: the light of the gear itself. Lamps and screens are added up into at most 40 lights, which follow the clock, and are laid over the finished picture, so the room isn't drawn again for them. `gear` in `stage.js` sets how strong it is. The same pass gives sunlight behind a see-through case its colour (at most four cases).
+- `src/scene/finish.js`: what things are made of: moulded plastic, rubber, gloss, brushed metal, painted steel, wood, and clear or smoked plastic you can see through. `FINISH` holds roughness, metal and texture per material; grain, scratches and wear are drawn in the shader. Clear plastic leads light to its edges, so its sides glow.
 - `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
 - `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
 - `src/scene/photo.js`, `src/ui/photo.js`: photo mode. A picture is the average of 40 to 160 drawings with the camera, sun and lens moved a little; the turntable video is recorded from the screen.
@@ -232,7 +237,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 
 A device gets versions through `colors` + `make`; `opt` inside a version can change the housing or keys too.
 
-- `src/models/kit.js`: the building blocks every device model uses: case, knobs, keys, displays and lights.
+- `src/models/kit.js`: the building blocks every device model uses: case, knobs, keys, displays and lights. They pick a finish from `finish.js` by themselves; `clear` in the options of a version gives it a see-through case with circuit boards inside, which fade the deeper they lie (`haze()`), and lets its LEDs light up the plastic (`plasticGlow()`).
 - `src/models/props.js`: stands, racks made for one series (Volca, Behringer Mini, Behringer desktop, Eurorack format) with spacers, upright 19-inch racks, speakers, lamps, extras. Each stand says which gear it holds (`holds`, `take`); `standsFor()` and `putIn()` in `studio.js` use that for the choices in a device's panel. Gear with `mount: true` (the 2600) has its own rack plate.
 - `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
 - `src/models/devices.js`: brings all device models together, and holds the simpler ones with approximate sizes.
@@ -270,7 +275,7 @@ A device gets versions through `colors` + `make`; `opt` inside a version can cha
 - `src/models/matriarch.js`: Moog Matriarch, in colour and as Matriarch Dark.
 - `src/models/theremins.js`: Moog Etherwave Theremin and Theremini. The size on the desk includes the volume antenna on the left.
 - `src/models/logues.js`: Korg monologue and minilogue series.
-- `src/models/drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share.
+- `src/models/drums.js`: Behringer TD-3, TD-3-MO, RD-6, RD-8, RD-8 MKII and RD-9; `TEN()` holds the ten colours the TD-3 and RD-6 share, `tdCase()` is the case of the TD-3, TD-3-MO and RD-6, solid or see-through.
 - `src/models/b2600.js`: Behringer 2600 in three versions.
 - `src/models/polys.js`: Behringer Poly D, DeepMind 12 and DeepMind 12D.
 - `src/models/mixers.js`: Alesis MultiMix 8 USB and the Behringer XENYX mixers. They share one stepped case; `MIX_PORTS` says where the cables go. The number of channels is `channels` in the catalogue.

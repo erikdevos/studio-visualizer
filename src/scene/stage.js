@@ -1,17 +1,19 @@
 // Renderer, room, daylight and camera.
 import * as THREE from 'three';
 import { Navigator } from './navigate.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { planks } from './textures.js';
 import { LAMP_LAYER } from './clock.js';
-import { Softboxes } from './softbox.js';
+import { Softboxes, spread } from './softbox.js';
 import { Walls } from './walls.js';
 import { Contact } from './contact.js';
+import { Spill } from './spill.js';
 import { Cosmos } from './cosmos.js';
+import { Daylight } from './daylight.js';
+import { Mirror } from './mirror.js';
 
 /** how much is asked of the graphics card: [fewest and most pixels per point, size of the sun's shadows, samples for contact shadows, sharpness while a heavy setup moves] */
 export const QUALITY = { fast: ['Fast', 1, 1.25, 0.5, 10, 0.7], normal: ['Normal', 1, 2, 1, 18, 0.5], high: ['High', 2, 2.5, 2, 30, 1] };
@@ -43,18 +45,25 @@ export class ScenePass extends Pass {
   constructor(stage, samples = 4) {
     super(); this.stage = stage; this.needsSwap = false;
     const depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType), o = { type: THREE.HalfFloatType };
-    this.base = new THREE.WebGLRenderTarget(4, 4, { ...o, samples, depthTexture }); this.mix = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture }); this.valid = false; this.contact = new Contact(); // both pictures share one depth, so the contact shadows go in on the way from the first to the second
-    this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, ao: { value: null }, k: { value: 0 }, sky: { value: null }, s: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t, ao, sky; uniform float k, s; varying vec2 v; void main() { gl_FragColor = texture2D(t, v); if (k > 0.) gl_FragColor.rgb *= 1. - k * (1. - texture2D(ao, v).r); if (s > 0.) gl_FragColor = vec4(gl_FragColor.rgb + texture2D(sky, v).rgb * s * (1. - min(1., gl_FragColor.a)), 1.); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
+    this.base = new THREE.WebGLRenderTarget(4, 4, { ...o, samples, depthTexture }); this.mix = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture }); this.valid = false; this.spill = new Spill(); this.contact = new Contact(); // both pictures share one depth, so the contact shadows go in on the way from the first to the second
+    this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, ao: { value: null }, k: { value: 0 }, sky: { value: null }, s: { value: 0 }, led: { value: null }, g: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D t, ao, sky, led; uniform float k, s, g; varying vec2 v;
+void main() { vec4 b = texture2D(t, v); vec3 c = b.rgb;
+  vec3 hue = min(vec3(3.), c / max(1e-5, dot(c, vec3(.2126, .7152, .0722)))), own = max(0., b.a - 1.) * 4. * mix(vec3(1.), hue, .8); // the colour of the surface itself, see spill.js
+  if (k > 0.) { vec4 n = texture2D(ao, v); c = c * (1. - k * (1. - n.a)) + own * n.rgb * .8; } // darker where things meet, but in the colour of what is next to it
+  if (g > 0.) { vec4 l = texture2D(led, v); c += g * (own * l.rgb + l.a * step(1.0001, b.a) * l.rgb / max(1e-5, dot(l.rgb, vec3(.3, .5, .2)))); }
+  if (s > 0.) c += texture2D(sky, v).rgb * s * (1. - min(1., b.a));
+  gl_FragColor = vec4(c, 1.); }`, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
   }
-  setSize(w, h) { this.base.setSize(w, h); this.mix.setSize(w, h); this.contact.setSize(w, h); this.valid = false; }
-  copy(r, from, to, k = 0, sky = 0) { const u = this.quad.material.uniforms; u.k.value = k; u.s.value = sky; u.sky.value = sky ? this.stage.cosmos.rt.texture : null; u.ao.value = this.contact.out.texture; u.t.value = from.texture; r.setRenderTarget(to); this.quad.render(r); }
+  setSize(w, h) { this.base.setSize(w, h); this.mix.setSize(w, h); this.contact.setSize(w, h); this.spill.setSize(w, h); this.valid = false; }
+  copy(r, from, to, k = 0, sky = 0, g = 0) { const u = this.quad.material.uniforms; u.g.value = g; u.led.value = this.spill.out.texture; u.k.value = k; u.s.value = sky; u.sky.value = sky ? this.stage.cosmos.rt.texture : null; u.ao.value = this.contact.out.texture; u.t.value = from.texture; r.setRenderTarget(to); this.quad.render(r); }
   render(r, write, read) { const s = this.stage; this.draw(r, s.camera, !s.still); this.copy(r, this.mix, read); }
   /** the whole scene as one camera sees it, into `mix` */
   draw(r, camera, moving) {
     const { scene } = this.stage, bg = scene.background, sh = r.shadowMap.autoUpdate, auto = r.autoClear, out = this.stage.adrift;
-    if (!this.stage.lightsOnly || !this.valid) { if (this.stage.shade > 0) { this.stage.shade--; r.shadowMap.needsUpdate = true; } r.autoClear = true; r.setRenderTarget(this.base); if (out) r.setClearColor('#000', 0); r.render(scene, camera); if (out) r.setClearColor('#000', 1); this.valid = true; if (this.stage.contact) this.contact.render(r, this.base.depthTexture, camera); }
+    if (!this.stage.lightsOnly || !this.valid) { if (this.stage.shade > 0) { this.stage.shade--; r.shadowMap.needsUpdate = true; } r.autoClear = true; r.setRenderTarget(this.base); if (out) r.setClearColor('#000', 0); r.render(scene, camera); if (out) r.setClearColor('#000', 1); this.valid = true; this.spill.gather(scene); if (this.stage.contact) this.contact.render(r, this.base.depthTexture, camera, this.base.texture); }
     if (out) this.stage.cosmos.render(camera, moving);
-    r.autoClear = false; r.shadowMap.autoUpdate = false; this.copy(r, this.base, this.mix, this.stage.contact ? 0.9 : 0, out ? this.stage.cosmos.glow : 0);
+    const S = this.stage, glow = [this.spill.sum(camera), this.spill.sunny(S.sun, camera, S.gear)].some(Boolean); if (glow) { S.daylight.open(); this.spill.render(r, this.base.depthTexture, camera); S.daylight.close(); }
+    r.autoClear = false; r.shadowMap.autoUpdate = false; this.copy(r, this.base, this.mix, this.stage.contact ? 0.9 : 0, out ? this.stage.cosmos.glow : 0, glow ? this.stage.gear : 0);
     scene.background = null; camera.layers.set(LAMP_LAYER); r.render(scene, camera); camera.layers.set(0); scene.background = bg;
     r.shadowMap.autoUpdate = sh; r.autoClear = auto;
   }
@@ -71,12 +80,12 @@ export class Stage {
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.05, 40);
     const c = (this.controls = new Navigator(this.camera, r.domElement));
     c.onStart = () => { this.flight = null; }; c.middle = () => { const b = r.domElement.getBoundingClientRect(), i = this.inset; return [b.left + (b.width + i.l) / 2, b.top + (b.height - i.b) / 2]; };
-    const pm = new THREE.PMREMGenerator(r); s.environment = this.indoors = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+    this.mirror = new Mirror(r); this.gear = 13; /* how strongly the lights of the gear shine on their surroundings */ this.strips = []; /* the LED strips: [x, y, z, width, turn, colour, power] */ this.tops = []; /* and the desk tops: [x, z, width, depth, turn, height, colour] */
 
     this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.5, far: 9 }); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.004;
     this.hemi = new THREE.HemisphereLight('#dfe8f5', '#8a6f55', 0.4);
-    this.rim = new THREE.DirectionalLight('#fff', 1); this.rim.visible = false; /* only in outer space: light from behind */ s.add(this.sun, this.sun.target, this.hemi, this.rim, this.rim.target);
+    this.rim = new THREE.DirectionalLight('#fff', 1); this.rim.visible = false; /* only in outer space: light from behind */ s.add(this.sun, this.sun.target, this.hemi, this.rim, this.rim.target); this.daylight = new Daylight(s, this.sun);
 
     this.edge = { fade: { value: new THREE.Vector4() }, beyond: { value: new THREE.Color() } }; this.floorMat = fading(new THREE.MeshStandardMaterial({ roughness: 0.6 }), this.edge);
     this.walls = new Walls(s); this.contact = true; this.roomOn = true;
@@ -112,16 +121,17 @@ export class Stage {
   applyInset() { const w = this.host.clientWidth, h = this.host.clientHeight, i = this.inset || { l: 0, b: 0 }; this.camera.setViewOffset(w, h, -i.l / 2, i.b / 2, w, h); this.camera.updateProjectionMatrix(); }
   /** light: 0 = night, 1 = bright day */
   setRoom(room) {
-    const { light = 0.6, walls, floor, box, size, sky } = (this.room = room); this.adrift = size === 'space' && this.roomOn;
+    const { light = 0.6, walls, floor, box, size, sky, win = 'none' } = (this.room = room); this.adrift = size === 'space' && this.roomOn;
     const t = light, lit = Math.max(t, box?.on ? Math.min(1, 0.45 + box.power) : 0), warm = new THREE.Color('#ff9d5c').lerp(new THREE.Color('#fff6ea'), Math.min(1, t * 1.5));
-    this.sun.color.copy(warm); this.sun.intensity = lerp(0, 2.6, Math.pow(t, 1.2)); this.sun.castShadow = t > 0.04;
+    this.win = this.roomOn && !this.adrift ? win : 'none'; const through = this.win !== 'none'; // less of it comes in, so what does is brighter
+    this.sun.color.copy(warm); this.sun.intensity = lerp(0, through ? 5.8 : 2.6, Math.pow(t, through ? 1 : 1.2)); this.sun.castShadow = t > 0.04;
     this.sunAt = [lerp(-3.4, -1.7, t), lerp(1.5, 3.6, t) - 0.7, lerp(1.6, 2.4, t)];
-    this.hemi.intensity = lerp(0.05, 0.55, t); this.hemi.color.set(t < 0.3 ? '#7186b8' : '#dfe8f5');
-    this.scene.environmentIntensity = lerp(0.035, 0.42, t) + (box?.on ? 0.14 * box.power : 0); this.renderer.toneMappingExposure = lerp(1.25, 1.0, lit);
+    this.hemi.intensity = lerp(0.06, 0.42, t ** 0.8); this.hemi.color.set(t < 0.3 ? '#7186b8' : '#dfe8f5');
+    this.scene.environmentIntensity = 1; this.renderer.toneMappingExposure = lerp(1.25, 1.0, lit);
     this.ceiling.material.emissiveIntensity = 0.3 * t ** 1.5 + (box?.on ? 0.05 * box.power : 0); // daylight that bounces off the floor
-    this.bloom.strength = lerp(0.42, 0.06, lit);
+    this.bloom.strength = lerp(0.42, 0.06, lit); this.gear = lerp(13, 2.5, lit ** 0.6); // in a bright room you hardly see what an LED does
     const map = planks(...(FLOORS[floor] || FLOORS.oak)); if (this.floorMat.map !== map) { this.floorMat.map = map; this.floorMat.needsUpdate = true; }
-    if (this.adrift) this.launch(sky, t, box); else { this.scene.environment = this.indoors; this.rim.visible = false; this.hemi.groundColor.set('#8a6f55'); }
+    if (this.adrift) this.launch(sky, t, box); else { this.rim.visible = false; this.hemi.groundColor.set('#8a6f55'); }
     this.look4 = walls; this.back = { wall: walls.back.c, t }; this.box = box; this.backdrop(); if (this.area) this.fit(...this.area);
   }
   /** outer space: another sky and other light on the gear. The light slider is how strong the star shines. */
@@ -133,11 +143,19 @@ export class Stage {
   /** wall, floor and sunlight around the desks: `sp` is the room from space() in room.js, `box` the space the desks take, `one` when there is only a single desk */
   fit(sp, box, one) {
     this.area = [sp, box, one]; const x = one ? 0 : (box.x0 + box.x1) / 2, z = one ? 0 : (box.z0 + box.z1) / 2, k = one ? 1 : Math.max(1, (Math.hypot(box.x1 - box.x0, box.z1 - box.z0) / 2 + 0.8) / 2.4), sun = this.sun, c = sun.shadow.camera, px = Math.min(4096, (k > 1.25 ? 4096 : 2048) * QUALITY[this.quality][3]);
-    this.zBack = sp.zBack; this.house(sp, box, x, z);
+    this.zBack = sp.zBack; this.house(sp, box, x, z); this.daylight.set(this.win, x, z, k);
     if (this.sunAt) sun.position.set(x + this.sunAt[0] * k, 0.7 + this.sunAt[1] * k, z + this.sunAt[2] * k); sun.target.position.set(x, 0.7, z); this.rim.position.set(x + 3 * k, 1.35, z - 2.6 * k); this.rim.target.position.set(x, 0.7, z);
     if (c.right !== 2.4 * k) { Object.assign(c, { left: -2.4 * k, right: 2.4 * k, top: 2.4 * k, bottom: -2.4 * k, far: 9 * k }); c.updateProjectionMatrix(); }
     this.top.set(this.box, box, this.zWall, sp.ceil ? sp.h : 0);
+    if (!this.adrift) this.reflect(sp, box, x, z);
     if (sun.shadow.mapSize.x !== px) { sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; } this.touch();
+  }
+  /** what the gear reflects: the room as it is now, seen from the middle of the desks */
+  reflect(sp, e, x, z) {
+    const { light: t = 0.6, floor } = this.room, W = this.look4, L = Math.hypot(this.sunAt[0], this.sunAt[2]), none = `#${(this.scene.background || new THREE.Color('#777')).getHexString()}`, near = (v, a, b) => Math.min(b, Math.max(a, v));
+    const side = (k) => (sp.on[k] && this.roomOn ? (W[k].k === 'none' ? W[k].c : W[k].kc) : t > 0.5 ? '#a9a9a6' : none), f = (FLOORS[floor] || FLOORS.oak).map((c) => new THREE.Color(c)), on = this.box?.on;
+    this.scene.environment = this.mirror.draw({ t, win: this.win !== 'none', r: { l: near(sp.l - x, -5, -2), r: near(sp.r - x, 2, 5), b: near(sp.zw - z, -5, -0.5), f: near(sp.f - z, 2, 5), h: sp.ceil ? sp.h : 3.4 }, sides: [side('right'), side('left'), '#d5d3cc', `#${f[0].lerp(f[1], 0.4).getHexString()}`, side('front'), side('back')],
+      sun: [this.sunAt[0] / L, this.sunAt[2] / L, `#${this.sun.color.getHexString()}`], box: on ? { o: this.box, y: this.top.y, at: spread(this.box, e, this.zWall).map(([a, b]) => [a - x, b - z]) } : null, desks: this.tops.map(([a, b, ...o]) => [a - x, b - z, ...o]), strips: this.strips.map(([a, y, b, ...o]) => [a - x, y, b - z, ...o]) });
   }
   /** put the walls, floor and ceiling in place; on a side without a wall you look into the room */
   house(sp, e, x, z) {

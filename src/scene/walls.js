@@ -135,15 +135,15 @@ export class Walls {
   }
 }
 
-/** ready-made looks: daylight, walls, floor, LED strip ([colour, brightness] or null) and the softbox ({ ... } or null) */
+/** ready-made looks: daylight and what it shines through (WINDOWS in daylight.js), walls, floor, LED strip ([colour, brightness] or null) and the softbox ({ ... } or null) */
 const W = (t, i = 0, k = 'none', j = 0) => ({ t, c: WALLS[t]?.colors[i] || WALLS.plaster.colors[0], k, kc: COVERS[k].colors[j] }), OPEN = W('open');
 export const MOODS = {
-  day: { name: 'Daylight', sw: ['#d9d6cd', '#b08a5e'], light: 0.9, floor: 'oak', walls: [W('plaster', 1), OPEN, OPEN, OPEN], strip: null, box: null },
-  night: { name: 'Late-night session', sw: ['#7a3f2d', '#ff7a3d'], light: 0.2, floor: 'dark', walls: [W('brick', 0), W('plaster', 4, 'curtain', 0), W('plaster', 4, 'curtain', 0), OPEN], strip: ['#ff7a3d', 0.8], box: null },
-  neon: { name: 'Neon', sw: ['#3a2a66', '#ff3f6e'], light: 0.13, floor: 'dark', walls: [W('concrete', 2, 'foam', 0), W('concrete', 2), W('concrete', 2), OPEN], strip: ['#ff3f6e', 1], box: null },
-  control: { name: 'Control room', sw: ['#6e472f', '#50565c'], light: 0.34, floor: 'oak', walls: [W('slats', 1, 'fabric', 0), W('plaster', 4, 'diffuser', 1), W('plaster', 4, 'diffuser', 1), OPEN], strip: ['#ffc58a', 0.6], box: null },
-  blackbox: { name: 'Black box', sw: ['#1c1c1e', '#4b4e52'], light: 0.08, floor: 'grey', walls: ['back', 'left', 'right', 'front'].map(() => W('plaster', 4, 'curtain', 0)), strip: null, box: { n: 1, power: 0.55, temp: 4300, soft: 0.8 } },
-  product: { name: 'Product shoot', sw: ['#e6e2da', '#ffffff'], light: 0.42, floor: 'grey', walls: [W('brick', 1), OPEN, OPEN, OPEN], strip: null, box: { n: 2, power: 0.5, temp: 5600, soft: 1 } },
+  day: { name: 'Daylight', sw: ['#d9d6cd', '#b08a5e'], light: 0.9, win: 'panes', floor: 'oak', walls: [W('plaster', 1), OPEN, OPEN, OPEN], strip: null, box: null },
+  night: { name: 'Late-night session', sw: ['#7a3f2d', '#ff7a3d'], light: 0.11, win: 'blinds', floor: 'dark', walls: [W('brick', 0), W('plaster', 4, 'curtain', 0), W('plaster', 4, 'curtain', 0), OPEN], strip: ['#ff7a3d', 0.8], box: null },
+  neon: { name: 'Neon', sw: ['#3a2a66', '#ff3f6e'], light: 0.07, win: 'none', floor: 'dark', walls: [W('concrete', 2, 'foam', 0), W('concrete', 2), W('concrete', 2), OPEN], strip: ['#ff3f6e', 1], box: null },
+  control: { name: 'Control room', sw: ['#6e472f', '#50565c'], light: 0.42, win: 'leaves', floor: 'oak', walls: [W('slats', 1, 'fabric', 0), W('plaster', 4, 'diffuser', 1), W('plaster', 4, 'diffuser', 1), OPEN], strip: ['#ffc58a', 0.6], box: null },
+  blackbox: { name: 'Black box', sw: ['#1c1c1e', '#4b4e52'], light: 0.08, win: 'none', floor: 'grey', walls: ['back', 'left', 'right', 'front'].map(() => W('plaster', 4, 'curtain', 0)), strip: null, box: { n: 1, power: 0.55, temp: 4300, soft: 0.8 } },
+  product: { name: 'Product shoot', sw: ['#e6e2da', '#ffffff'], light: 0.42, win: 'none', floor: 'grey', walls: [W('brick', 1), OPEN, OPEN, OPEN], strip: null, box: { n: 2, power: 0.5, temp: 5600, soft: 1 } },
   space: { name: 'Outer space', sw: ['#2a1a66', '#e0489f'], light: 0.5, room: { size: 'space', sky: 'nebula' }, strip: ['#a25bff', 0.9], box: null },
   hole: { name: 'Black hole', sw: ['#08060c', '#ff6a2a'], light: 0.34, room: { size: 'space', sky: 'hole' }, strip: ['#ff5a1f', 0.7], box: null },
 };

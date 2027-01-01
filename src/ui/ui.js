@@ -7,6 +7,7 @@ import { photoBar } from './photo.js';
 import { deviceViewer } from './viewer.js';
 import { showroom } from './showroom.js';
 import { WALLS, COVERS, SIDES, MOODS } from '../scene/walls.js';
+import { WINDOWS } from '../scene/daylight.js';
 import { ARRANGE, MAX_DESKS } from '../scene/plan.js';
 import * as store from '../store.js';
 import { BPM } from '../scene/clock.js';
@@ -109,6 +110,7 @@ export function mountUI(studio, history, actions, clock) {
   // ---- the steps
   const seg = (cls, opts, cur, set) => { const w = h('div', { className: `opts ${cls}`, role: 'radiogroup' }); const draw = (v) => w.replaceChildren(...opts.map(([k, label, pre, off]) => { const b = h('button', { type: 'button', role: 'radio', disabled: !!off, title: off || '', className: 'opt' + (cls.includes('lays') ? ' lay' : ''), 'aria-checked': String(k === v), onclick: () => { draw(k); set(k); } }); if (pre) b.innerHTML = pre; b.append(label); return b; })); draw(cur); return w; };
   const SORTS = [['', 'Any kind'], ['synth', 'Synths'], ['drum', 'Drums'], ['sequencer', 'Sequencers'], ['pedal', 'Pedals'], ['mixer', 'Mixers'], ['other', 'Samplers, FX']];
+  const WIN = { none: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>', panes: '<rect x="4.5" y="3.5" width="15" height="17" rx="1"/><path d="M12 3.5v17M4.5 12h15"/>', blinds: '<path d="M4 4h16M5 8h14M5 11.5h14M5 15h14M5 18.5h14"/>', leaves: '<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14zM5 19l8-8"/>' };
   /** softboxes above the desks */
   const ceiling = () => {
     const b = S().room.box, live = () => studio.setRoom(), pct = (v) => `${Math.round(v * 100)}%`, on = h('div'), temps = h('div'), r = S().room, top = r.ceil ? Math.min(BOX.height[1], Math.floor((r.h / 100 - LOW) * 20 + 1e-6) * 5) : BOX.height[1];
@@ -128,7 +130,7 @@ export function mountUI(studio, history, actions, clock) {
   const hidden = () => ((roomOn = S().view.room) ? [] : [h('div', { className: 'hint', style: 'margin-bottom:14px' }, 'The walls and floor are hidden at the moment.', h('button', { type: 'button', className: 'opt', style: 'width:100%;margin-top:7px', onclick: () => studio.setView('room', true) }, 'Show walls and floor'))]);
   /** a ready-made look; undo brings the old one back */
   const mood = (m) => {
-    const r = S().room, was = r.size, sky = r.sky; r.light = m.light; if (m.walls) { r.floor = m.floor; Object.keys(SIDES).forEach((k, n) => { r.walls[k] = { ...m.walls[n] }; }); } Object.assign(r.box, { on: !!m.box }, m.box);
+    const r = S().room, was = r.size, sky = r.sky; r.light = m.light; if (m.win) r.win = m.win; if (m.walls) { r.floor = m.floor; Object.keys(SIDES).forEach((k, n) => { r.walls[k] = { ...m.walls[n] }; }); } Object.assign(r.box, { on: !!m.box }, m.box);
     for (const d of studio.plans) { d.strip = !!m.strip; if (m.strip) [d.stripColor, d.stripPower] = m.strip; }
     if (m.room) Object.assign(r, m.room); else if (WIDE.includes(r.size)) r.size = 'fit'; S().view.room = true; studio.showView(); studio.rebuildDesk(true); commit(); sync(); show(); toast(`${m.name}. Undo brings your own look back.`); if ((was !== r.size && (m.room || was === 'space')) || (m.room && sky !== r.sky)) actions.view('angle');
   };
@@ -174,7 +176,8 @@ export function mountUI(studio, history, actions, clock) {
     },
     light: () => {
       const r = S().room; lightAt = r.light;
-      return [h('h2', {}, r.size === 'space' ? 'Starlight' : 'Daylight'), slider('Brightness', [0, 1], r.light, (v) => (v < 0.05 ? 'Night' : `${Math.round(v * 100)}%`), (v) => { r.light = lightAt = v; day.value = v; studio.setRoom(); }, commit, 0.01), ...ceiling(), h('p', { className: 'hint', style: 'margin:22px 0 0' }, 'Lamps and the LED strip belong to a desk. You find them under Desk & gear.')];
+      return [h('h2', {}, r.size === 'space' ? 'Starlight' : 'Daylight'), slider('Brightness', [0, 1], r.light, (v) => (v < 0.05 ? 'Night' : `${Math.round(v * 100)}%`), (v) => { r.light = lightAt = v; day.value = v; studio.setRoom(); }, commit, 0.01),
+        ...(r.size === 'space' ? [] : [h('p', { className: 'hint', style: 'margin:14px 0 7px' }, 'The sun shines through'), seg('c2 lays', Object.entries(WINDOWS).map(([k, l]) => [k, l, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${WIN[k]}</svg>`]), r.win, (k) => { r.win = k; studio.setRoom(); commit(); })]), ...ceiling(), h('p', { className: 'hint', style: 'margin:22px 0 0' }, 'Lamps and the LED strip belong to a desk. You find them under Desk & gear.')];
     },
     walls: () => {
       const r = S().room, live = () => studio.setRoom(), out = hidden(); if (WIDE.includes(r.size)) return [...out, h('p', { className: 'hint' }, `You are in ${r.size === 'space' ? 'outer' : 'an open'} space, which has no walls.`), h('button', { type: 'button', className: 'opt', style: 'width:100%', onclick: () => { r.size = 'fit'; liveDesk('in the room'); commit(); show(); } }, 'Put the walls back')];

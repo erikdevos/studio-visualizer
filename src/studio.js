@@ -12,7 +12,8 @@ import { MAX_OUTLETS, aim, limits } from './scene/outlets.js';
 import { Team } from './team.js';
 import { Walk } from './scene/walk.js';
 import { space } from './scene/room.js';
-import { LAYOUTS } from './scene/desk.js';
+import { line } from './scene/lines.js';
+import { LAYOUTS, TOPS } from './scene/desk.js';
 
 const { PER } = plan;
 const rd = (v) => Math.round(v * 1e4) / 1e4;
@@ -113,10 +114,10 @@ export class Studio {
     if (!k.strip) return;
     const w = d.W - 0.1, y = d.H - 0.034, z = d.zBack + 0.02, c = new THREE.Color(k.stripColor);
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.006, 0.01), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1 + k.stripPower) })); m.position.set(0, y, z - 0.012); d.group.add(m);
-    const n = lights || (d.W > 1.5 ? 3 : 2), k3 = lights ? 1.4 : 1; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(k.stripColor, 0.5 * k3 * k.stripPower, 2.4, 1.3); l.position.set((-0.5 + (i + 0.5) / n) * w, y + 0.012, z - 0.055); d.group.add(l); }
+    const l = line(k.stripColor, (lights ? 0.38 : 0.33) * k.stripPower, w); l.position.set(0, y + 0.012, z - 0.035); d.group.add(l);
   }
   setRoom() {
-    const P = this.plans, e = plan.extent(P), sp = this.space(), zb = sp.zBack, C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.setRoom(this.state.room); this.stage.fit(sp, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
+    const P = this.plans, e = plan.extent(P), sp = this.space(), zb = sp.zBack, C = this.stage.controls, zw = this.stage.zWall; this.stage.area = null; this.stage.strips = this.desks.filter((d) => d.plan.strip).map(({ H, W, zBack, plan: p }) => { const [x, z] = plan.toRoom(p, 0, zBack + 0.02); return [x, H - 0.03, z, W - 0.1, p.r, p.stripColor, p.stripPower]; }); this.stage.tops = P.flatMap((p) => plan.rectsOf(p).map(([a, b, c, d]) => [...plan.toRoom(p, (a + b) / 2, (c + d) / 2), b - a, d - c, p.r, p.h / 100, TOPS[p.mat]?.sw || p.color])); this.stage.setRoom(this.state.room); this.stage.fit(sp, e, P.length === 1); if (this.stage.zWall !== zw) this.wires.mark(); // the socket is on the wall
     if (this.state.room.outlets.length) this.wires.mark(); C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9);
     if (sp.size === 'own') { const { l, r, b, f } = sp.rect; C.box.min.set(l, 0, b); C.box.max.set(r, Math.max(2.1, sp.h), f); C.far = Math.max(C.far, Math.min(26, Math.hypot(sp.W, sp.D) * 1.9)); } // you can look into every corner of a room you sized yourself
     if (this.void !== this.adrift) { this.void = this.adrift; this.sock = 0; this.wires.mark(); } C.free = this.stage.adrift; C.dirty = true; if (C.free) C.box.min.y = -0.6;

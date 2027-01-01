@@ -1,5 +1,5 @@
 // Behringer TD-3 series, RD-6, RD-8 series and RD-9, laid out from straight-on product photos. x and y are positions in those photos.
-import { R, beat, chase, steady, cham, rgb } from './kit.js';
+import { R, beat, chase, steady, cham, rgb, discGeo, extrudeProfile, upright } from './kit.js';
 import { plan } from './replicas.js';
 
 export const DRUMS = {};
@@ -12,6 +12,7 @@ const tech = (p, str, x, y, W, h, c, bold = 0.24) => {
 };
 /** pressed into the front edge: a bit darker than the case */
 const press = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.84 + 3).toString(16).padStart(2, '0')).join('')}`;
+const light = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.8 + 51).toString(16).padStart(2, '0')).join('')}`;
 /** the maker's triangle, W wide, middle at x y */
 export const logo = (p, x, y, W, c) => {
   const g = p.g, H = W * 0.74, q = W * 0.09, P = [[0, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]]; g.save(); g.translate(x, y); g.strokeStyle = g.fillStyle = c; g.lineWidth = W * 0.028; g.beginPath(); g.moveTo(-W / 4, 0); for (let i = 0; i < 3; i++) g.arcTo(...P[i], ...P[(i + 1) % 3], q); g.closePath(); g.stroke();
@@ -21,8 +22,6 @@ export const logo = (p, x, y, W, c) => {
 const smile = (p, x, y, d, c, grin) => {
   const g = p.g, k = d / 2; g.save(); g.translate(x, y); g.strokeStyle = g.fillStyle = c; g.lineWidth = d * 0.035; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, k, 0, 7); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * k * 0.3, -k * 0.28, k * 0.075, k * 0.19, 0, 0, 7); g.fill(); if (grin) { g.beginPath(); g.moveTo(s * k * 0.6, -k * 0.58); g.lineTo(s * k * 0.16, -k * 0.36); g.stroke(); } g.beginPath(); g.moveTo(s * k * 0.72, k * 0.12); g.lineTo(s * k * 0.56, k * 0.22); g.stroke(); } g.beginPath(); g.arc(0, k * 0.02, k * 0.66, 0.32, Math.PI - 0.32); g.stroke(); g.restore();
 };
-/** glimpses of the inside, for the see-through cases */
-const inside = (p, y0, y1) => { const g = p.g; g.save(); for (let i = 0; i < 26; i++) { const x = p.rnd() * p.w, y = y0 + p.rnd() * (y1 - y0), q = 1.6 + p.rnd() * 3.4; g.fillStyle = `rgba(255,255,255,${0.035 + p.rnd() * 0.07})`; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } g.fillStyle = 'rgba(0,0,0,.1)'; for (const u of [0.2, 0.34, 0.66, 0.79]) g.fillRect(u * p.w, y1, 0.8, p.l); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, y1, p.w, p.l); g.restore(); };
 /** back of the case: list of [kind, % from the left seen from behind, label] */
 const rear = (ink, title, list) => (q) => {
   if (Array.isArray(title)) q.word(q.X(title[0]), q.Y(38), title[1], ink); else if (title) q.txt(title, 84, 26, 5, { w: 800, st: 'normal', c: ink });
@@ -33,6 +32,39 @@ const rear = (ink, title, list) => (q) => {
 };
 
 // ---------------------------------------------------------------- TD-3 and TD-3-MO
+/** The case, measured in the maker's pictures: a nearly flat panel, set in a little from the sides and the back, above a lower rim; in front of it a steep strip with
+ * the name pressed in; the bottom shell up to 17 mm. Heights count from the desk. F: half the depth */
+const TD = { W: 305, F: 82.5, seam: 17.1, front: 29, edge: 38, rim: 4.7, rear: 43, in: 2.7, back: 2.5, strip: 11 };
+const tdCase = (body, base, see) => ({ solid, clear, frost }) => {
+  const { W, F, seam, front, edge, rim, rear, in: q, back, strip } = TD, C = rgb(body), B = rgb(base || body), z = F - strip, I = upright(0, 0, 0).identity(), lid = [[F, seam + 0.3], [F, front], [z, edge]], end = [[-F, rear - rim], [-F, seam + 0.3]];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) solid.add(discGeo(7, 1.9), upright(x * 122, 0, y * 64), rgb('#0c0c0d'), 'rubber');
+  if (!see) {
+    solid.add(extrudeProfile([[F - 0.5, 1.7], [F - 0.5, seam], [-F + 0.5, seam], [-F + 0.5, 1.7]], W - 1, -W / 2 + 0.5, 0.9), I, B);
+    solid.add(extrudeProfile([...lid, [z - 0.9, edge], [z - 1.5, edge - rim], ...end], W, -W / 2, 0.7), I, C);
+    solid.add(extrudeProfile([[z - 0.5, edge - rim - 2], [z - 0.5, edge], [-F + back, rear], [-F + back, rear - rim - 2]], W - q * 2, -W / 2 + q, 0.6), I, C); return;
+  }
+  // see-through: no part may lie on top of another one, or its colour counts twice. The bottom shell is an open tray.
+  clear.add(extrudeProfile([...lid, [-F + back, rear], [-F + back, rear - rim], ...end], W - q * 2, -W / 2 + q, 0), I, C);
+  for (const x of [-W / 2, W / 2 - q]) clear.add(extrudeProfile([...lid, [z - 0.9, edge], [z - 1.5, edge - rim], ...end], q, x, 0), I, C);
+  const h = seam - 1.7, wall = (w, l, x, y) => frost.add(cham(w, l, h, 0.3), upright(x, 1.7, y), B); for (const s of [-1, 1]) { wall(W - 1, 2, 0, s * (F - 1.5)); wall(2, F * 2 - 5, s * (W / 2 - 1.5), 0); for (let i = -3; i < 4; i++) wall(0.9, 5, i * 38, s * (F - 5)); }
+  frost.add(cham(W - 5, F * 2 - 5, 1.2, 0.2), upright(0, 1.7, 0), B);
+  for (const x of [-143, 0, 143]) { clear.add(discGeo(2.7, 17), upright(x, seam, F - 8.5), C); clear.add(discGeo(2.7, 22), upright(x, seam, -F + 9), C); } // posts for the screws
+};
+/** every version with that case; name: pressed into the strip at the front; rd: with the sockets of the RD-6 */
+const tdCases = (name, colors, rd) => Object.fromEntries(Object.entries(colors).map(([k, c]) => {
+  const { W, F, edge, front, rear, rim, in: q, back, strip } = TD, { base, clear } = c.opt, D = F * 2, ink = c.a.word || c.a.ink;
+  return [k, { ...c, opt: { ...c.opt, base: 0, rim: [TD.seam, TD.front], solid: tdCase(c.body, base && base[0], clear), deck: [rear, back, edge, D - strip, W - q * 2, 0],
+    faces: name ? [{ deck: [edge, D - strip, front, D, W - 10, 0], clear: 1, draw: (p) => { const w = 66, x = (p.w - w) / 2; tech(p, name, x + 0.35, 4.95, w, 5, light(c.body)); tech(p, name, x, 4.6, w, 5, press(c.body)); } }] : [],
+    backs: [{ at: [rear - rim, -F, 2, -F], w: W - 4, draw: tdRear(ink, rd) }] } }];
+}));
+/** sockets in the back; heights above the desk in mm */
+const tdRear = (ink, rd) => (p) => {
+  const V = (y) => ((TD.rear - TD.rim - y) / p.l) * 100, t = (s, u, y, z = 2) => p.txt(s, u, V(y), z, { c: ink, w: 650 }), ring = (u, y, r, w = 1.5) => p.dot(u, V(y), r, '#8d9194').dot(u, V(y), r - w, '#08080a');
+  p.line([[0, V(TD.seam)], [100, V(TD.seam)]], 'rgba(0,0,0,.28)', 0.4); p.word(p.X(rd ? 15.4 : 32.3), p.Y(V(28.6)), 69, ink);
+  ring(65.5, 19.4, 5.1, 1.6); t(rd ? 'START/STOP' : 'OUTPUT', 65.5, 35, rd ? 2.3 : 2.5); if (rd) { ring(58, 19.4, 5.1, 1.6); t('MIX OUT', 58, 35, 2.3); t('VOICE OUT', 41.8, 35, 2.3); pairs([31.4, 35.5, 39.7, 43.8, 48, 52.2], 'OH,CH/CP/CY/LT,HT/SD/BD').forEach(([u, s]) => { ring(u, 18.9, 3.6, 1); t(s.replace(',', '/'), u, 28.4, 1.9); }); } for (const [u, s] of [[72.8, 'OUT/THRU'], [79.8, 'IN']]) { p.dot(u, V(15.6), 9, '#8d9194'); p.din(u, V(15.6), 7.9); t(s, u, 28.4, 1.9); } t('MIDI', 76.3, 35, 2.5);
+  p.box(83.9, V(25.2), 88, V(14.9), { f: '#8d9194', r: 0.6 }).box(84.6, V(23.8), 87.3, V(16.3), { f: '#101114', r: 1.2 }); t('USB', 86, 28.6, 1.9); p.box(90, V(24), 91.8, V(18.3), { f: '#141416', s: '#000', r: 0.3 }); t('POWER', 90.9, 35, 2.3); t('OFF / ON', 90.9, 29.5, 1.6); p.box(93.8, V(25), 97, V(15.2), { f: '#101012', r: 0.6 }).ring(95.4, V(20.3), 3, '#3a3b3e', 0.6).dot(95.4, V(20.3), 0.9, '#8d9194'); t('DC INPUT', 95.4, 35, 2.3); t('9V', 95.4, 29.5, 1.6);
+  for (const u of [69, 88.8]) p.line([[u, V(36)], [u, V(21)]], ink, 0.35);
+};
 /** sequencer half, the same on both; M turns TD-3 photo positions into those of the photo in use */
 const lower = (p, P, M, { ink, blk, on, btn, bk }) => {
   const k = 0.424, X = (x) => P.X(M(x, 0)[0]), Y = (y) => P.Y(M(0, y)[1]), W = { w: 700 }, red = '#ff4a1c';
@@ -46,42 +78,42 @@ const lower = (p, P, M, { ink, blk, on, btn, bk }) => {
   pairs([249, 289, 368, 408, 447], 'DEL/INS/CH/COPY/PASTE').forEach(([x, s], i) => { p.box(X(x - 11), Y(254), X(x + 11), Y(311), { f: '#0c0c0d', r: 0.5 }); led(x, 261, beat(i, 8, 0)); B(x, 282, 17, 29, bk); t(s, x, 304, 1.4, '#e6e6e4'); });
   const N = [229, 269, 308, 348, 388, 427, 467, 506]; N.forEach((x, i) => { led(x, 308, (_, r) => chase(8, { prog: [0, 3, 6] })(i, r)); B(x, 333, 19, 31); });
   fr(168, 353, 526, 367); t('PATTERN', 187, 360.4, 1.7); N.forEach((x, i) => { t(String(i + 1), x, 360.4, 2.1); inv(x - 8, 374, x + 8, 384); t(String(i + 1), x, 379.4, 1.8, on); }); t('SELECTOR', 190, 377, 1.7);
+  pairs([249, 289, 368, 408, 447], 'DEL/INS/CH/CPY/PST').forEach(([x, s]) => { inv(x - 8, 368.5, x + 8, 376); t(s, x, 372.5, 1.4, on); });
+  for (const x of [249, 289, 328, 368, 408, 447, 487]) ln([[x, x === 328 || x === 487 ? 255 : 312], [x, 352]], 0.35);
   // time mode
   inv(529, 241, 683, 253); t('TIME MODE', 606, 247.4, 2, on); led(605, 261, steady); B(664, 270, 32, 18); fr(529, 284, 602, 299); t('TRANSPOSE', 566, 281, 1.5); t('DOWN', 546, 292, 1.7); t('UP', 585, 292, 1.7); t('ACCENT', 625, 292, 1.7); t('SLIDE', 664, 292, 1.7);
   p.dot(X(546), Y(272), 1.1, ink); p.ring(X(585), Y(272), 1, ink, 0.4); ln([[620, 272], [630, 272]], 0.6);
-  [546, 585, 625, 664].forEach((x, i) => { led(x, 308, beat(i, 4, 0)); B(x, 333, 19, 31); }); t('STEP', 546, 360, 1.9); t('TRIPLET', 585, 360, 1.6); t('A', 625, 356, 1.9); t('B', 664, 356, 1.9); t('PATTERN SECTION', 645, 364, 1.5); pairs([546, 585, 625, 664], '9/0/100/200').forEach(([x, s]) => { inv(x - 9, 374, x + 9, 384); t(s, x, 379.4, 1.7, on); });
+  [546, 585, 625, 664].forEach((x, i) => { led(x, 308, beat(i, 4, 0)); B(x, 333, 19, 31); }); t('STEP', 546, 360, 1.9); t('♪♪♪', 585, 360, 2.6); t('♪', 555, 271, 3.4); t('♪', 595, 271, 3.4); t('A', 625, 356, 1.9); t('B', 664, 356, 1.9); t('PATTERN SECTION', 645, 364, 1.5); pairs([546, 585, 625, 664], '9/0/100/200').forEach(([x, s]) => { inv(x - 9, 374, x + 9, 384); t(s, x, 379.4, 1.7, on); });
   fr(687, 241, 757, 297); t('BACK', 722, 262, 2); B(722, 283, 32, 17); t('SEGNO', 722, 250, 1.5); inv(687, 300, 757, 382); t('SYNC', 699, 307, 1.4, on); t('D.S.', 724, 307, 1.6, on); B(722, 333, 31, 31); t('WRITE/NEXT', 722, 360, 2.1, on); t('TAP', 722, 374, 1.8, on);
   // front lip
   ln([[46, 387], [763, 387]], 0.5, 'rgba(0,0,0,.35)');
 };
 
-const td = ({ bg, ink, blk, on, btn, bk = btn, kn, face, clear }) => (p) => {
-  const P = plan(p, 45, 24, 719, 389, { bg, ink }), { X, Y } = P, W = { w: 700 }, t = (s, x, y, z = 2, c = ink, o) => p.txt(s, X(x), Y(y), z, { ...W, c, ...o }), ln = (pts, w = 0.4) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), ink, w), inv = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { f: blk, r: 0.4 }), fr = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { s: ink, lw: 0.4, r: 0.5 });
-  if (clear) inside(p, 2, p.Y(Y(386)));
+const td = ({ bg, ink, blk, on, btn, bk = btn, kn, face }) => (p) => {
+  const P = plan(p, 51.4, 29.9, 706, 357.5, { bg, ink }), { X, Y } = P, W = { w: 700 }, t = (s, x, y, z = 2, c = ink, o) => p.txt(s, X(x), Y(y), z, { ...W, c, ...o }), ln = (pts, w = 0.4) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), ink, w), inv = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { f: blk, r: 0.4 }), fr = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { s: ink, lw: 0.4, r: 0.5 });
   p.line([[0, Y(234)], [100, Y(234)]], 'rgba(0,0,0,.3)', 0.5);
   tech(p, 'TD-3', p.X(X(73)), p.Y(Y(42)), 25, 5.6, ink); t('Computer Controlled', 199, 55, 2.9); t('Analog Bass Line Synthesizer', 662, 55, 2.9);
-  const small = { d: 10.5, h: 13, c: kn, line: '#17181a', skirt: 1, ticks: 1 }, big = { d: 21, h: 16, c: kn, line: '#17181a', skirt: 1, ticks: 1 };
+  const well = (x, y, r) => p.dot(X(x), Y(y), r, 'rgba(8,10,12,.72)'), cap = kn === '#d6d8da' ? '#a9abae' : kn, small = { d: 15, h: 13, c: cap, shape: 'cut', face: '#dcdedf', ink: '#4c4f52', ticks: 1 }, big = { ...small, d: 23, h: 16 };
+  for (const x of [87, 145, 202, 260, 318, 375, 607, 665, 722]) well(x, 112, 8.5); for (const x of [87, 722, 260, 375]) well(x, x === 87 || x === 722 ? 192 : 194, 12.5);
   pairs([87, 145, 202, 260, 318, 375, 607, 665, 722], 'TUNE/CUTOFF/RESONANCE/ENVELOPE/DECAY/ACCENT/DISTORTION/TONE/LEVEL').forEach(([x, s]) => { p.k(X(x), Y(112), small); t(s, x, 77, 2.2); });
   pairs([421, 456, 491, 526, 561], 'FILTER IN/SYNC IN/CV OUT/GATE OUT/PHONES').forEach(([x, s]) => { p.j(X(x), Y(84), '', { r: 3.2, hex: 2 }).nm(s); s.split(' ').forEach((q, i) => t(q, x, 100 + i * 5, 1.6)); }); p.led(X(535), Y(145), '#ff4a1c', true, 1.1, steady);
   [['TEMPO', 50, 126], ['WAVEFORM', 131, 199], ['PATTERN GROUP', 238, 315], ['MODE', 320, 461], ['DISTORTION', 609, 677], ['VOLUME', 683, 760]].forEach(([s, a, b]) => { fr(a, 139, b, 152); t(s, (a + b) / 2, 146, 2.1); }); inv(205, 139, 238, 152); t('TRACK', 221.5, 146, 2, on); for (const x of [129, 202, 317, 463, 607, 680]) ln([[x, 139], [x, 227]]);
-  p.k(X(87), Y(192), { ...big, d: 20 }); p.k(X(722), Y(192), { ...big, d: 20 }); for (const x of [260, 375]) p.k(X(x), Y(194), { d: 19, h: 16, c: kn, line: '#17181a', ticks: 0, shape: 'bar' }); t('SLOW', 58, 225, 1.8); t('FAST', 114, 225, 1.8); t('MIN', 698, 225, 1.8); t('MAX', 750, 225, 1.8);
+  p.k(X(87), Y(192), big); p.k(X(722), Y(192), big); for (const x of [260, 375]) p.k(X(x), Y(194), { d: 22.5, h: 16, c: cap, line: '#17181a', ink: '#4c4f52', ticks: 0, shape: 'bar' }); t('SLOW', 58, 225, 1.8); t('FAST', 114, 225, 1.8); t('MIN', 698, 225, 1.8); t('MAX', 750, 225, 1.8);
   p.slide([X(165), X(643)], Y(194), { w: 11, h: 4.4, c: '#1c1d1f' }); P.wave('ramp', 140, 194, 1.1, 0.4); P.wave('sq', 190, 194, 1.1, 0.4); t('OFF', 619, 194, 1.8); t('ON', 667, 194, 1.8);
   [[222, 194], [227, 175], [241, 162], [259, 157], [278, 162], [292, 175], [297, 194]].forEach(([x, y], i) => t(String(i + 1), x, y, 1.9)); [[209, 185, 'I'], [207, 159, 'II'], [310, 169, 'III'], [308, 194, 'IV']].forEach(([x, y, s]) => t(s, x, y, 1.8));
   [[411, 168, 'WRITE'], [418, 185, 'PLAY'], [448, 176, 'TRACK']].forEach(([x, y, s]) => { inv(x - 12, y - 5, x + 12, y + 5); t(s, x, y + 0.4, 1.7, on); }); t('PLAY', 416, 204, 1.7); t('WRITE', 410, 220, 1.7); t('PATTERN', 446, 212, 1.7); ln([[429, 204], [434, 204], [434, 220], [425, 220]], 0.35);
   if (face) smile(p, p.X(X(535)), p.Y(Y(188)), 25, ink); else { logo(p, p.X(X(535)), p.Y(Y(182)), 22.5, ink); p.word(p.X(X(535)), p.Y(Y(213)), 30, ink); }
-  lower(p, P, (x, y) => [x, y], { ink, blk, on, btn, bk });
-  tech(p, 'T D - 3', p.X(X(335)), p.Y(Y(394)), 66, 5, press(bg));
+  lower(p, P, (x, y) => [x, y], { ink, blk, on, btn: '#b7b9bb', bk });
 };
-const BACK = [['din', 73.1, 'MIDI OUT/THRU'], ['din', 80, 'MIDI IN'], ['usb', 86.4, 'USB'], ['sw', 91.2, 'POWER'], ['dc', 95.6, 'DC INPUT']], TDB = { size: [305, 165, 22, 41], verified: true, tall: 56 };
-const tdBack = [['big', 65.6, 'OUTPUT'], ...BACK], rdBack = [...pairs([31.5, 35.7, 39.9, 44.1, 48.3, 52.4], 'OH/CH/CP/CY/LT/HT/SD/BD').map(([u], i) => ['j', u, ['OH/CH', 'CP', 'CY', 'LT/HT', 'SD', 'BD'][i]]), ['big', 58.3, 'MIX OUT'], ['big', 65.8, 'START/STOP'], ...BACK];
-const tc = (body, sw, a, back = [tdBack, [32.8, 69]]) => ({ body, sw: [sw, a.blk], a: { bg: body, kn: '#d6d8da', ...a }, opt: { rear: rear(a.word || a.ink, back[1], back[0]), base: a.base && [a.base, 16] } });
+const TDB = { size: [TD.W, TD.F * 2, TD.front, TD.rear], verified: true, tall: 56 };
+const tc = (body, sw, a) => ({ body, sw: [sw, a.blk], a: { bg: body, kn: '#d6d8da', ...a }, opt: { base: a.base && [a.base, 16], clear: a.clear } });
 /** the ten colours the TD-3 and the RD-6 share; the last five have a see-through top on a clear base */
-const PALE = { ink: '#eae5dd', blk: '#dcd7cf', btn: '#d3d5d6' }, CLEAR = { ...PALE, clear: 1, base: '#bcbcba' };
-const TEN = (back) => Object.fromEntries(Object.entries({ Silver: ['#c0c1c0', { ink: '#17181a', blk: '#1d1e1f', on: '#e6e6e4', btn: '#d6d8d9', bk: '#1f2022' }], Black: ['#1f1f20', { ink: '#dcdbd8', blk: '#b9b8b5', on: '#17181a', btn: '#cdcfd0', bk: '#3a3b3d' }], Red: ['#b43231', { ...PALE, blk: '#c2bcb6', on: '#8e2222', bk: '#2b2c2e' }], Blue: ['#4868a3', { ...PALE, blk: '#cfd0ca', on: '#33507f', bk: '#2b2c2e' }], Yellow: ['#fcb62a', { ink: '#20221f', blk: '#272a28', on: '#fcb62a', btn: '#d6d8d9', bk: '#272a28', face: 1 }], 'Clear red': ['#bd1f0c', { ...CLEAR, on: '#a01c0e', bk: '#2b2c2e' }], 'Clear green': ['#2e7828', { ...CLEAR, on: '#266421', bk: '#2b2c2e' }], 'Clear blue': ['#056c9c', { ...CLEAR, on: '#075a80', bk: '#2b2c2e' }], 'Clear purple': ['#3a1d58', { ...CLEAR, on: '#3a1d58', bk: '#2b2c2e' }], 'Clear orange': ['#bd3c06', { ...CLEAR, on: '#9f3206', bk: '#2b2c2e' }] }).map(([k, [c, a]]) => [k, tc(c, c, a, back)]));
-DRUMS['behringer-td-3'] = { ...TDB, make: td, opt: { ppm: 8 }, colors: TEN() };
+const PALE = { ink: '#eae5dd', blk: '#dcd7cf', btn: '#d3d5d6' }, CLEAR = { ...PALE, clear: 1, base: '#cfcfcb' };
+const TEN = () => Object.fromEntries(Object.entries({ Silver: ['#a8aaab', { ink: '#17181a', blk: '#1d1e1f', on: '#e6e6e4', btn: '#d6d8d9', bk: '#1f2022' }], Black: ['#1f1f20', { ink: '#dcdbd8', blk: '#b9b8b5', on: '#17181a', btn: '#cdcfd0', bk: '#3a3b3d' }], Red: ['#b43231', { ...PALE, blk: '#c2bcb6', on: '#8e2222', bk: '#2b2c2e' }], Blue: ['#4868a3', { ...PALE, blk: '#cfd0ca', on: '#33507f', bk: '#2b2c2e' }], Yellow: ['#fcb62a', { ink: '#20221f', blk: '#272a28', on: '#fcb62a', btn: '#d6d8d9', bk: '#272a28', face: 1 }], 'Clear red': ['#cc2240', { ...CLEAR, on: '#96182e', bk: '#2b2c2e' }], 'Clear green': ['#4cb441', { ...CLEAR, on: '#266421', bk: '#2b2c2e' }], 'Clear blue': ['#168bdb', { ...CLEAR, on: '#075a80', bk: '#2b2c2e' }], 'Clear purple': ['#7044b4', { ...CLEAR, on: '#7044b4', bk: '#2b2c2e' }], 'Clear orange': ['#f2641e', { ...CLEAR, on: '#9f3206', bk: '#2b2c2e' }] }).map(([k, [c, a]]) => [k, tc(c, c, a)]));
+DRUMS['behringer-td-3'] = { ...TDB, make: td, opt: { ppm: 8 }, colors: tdCases('T D - 3', TEN()) };
 
 const mo = ({ bg, ink, blk, on, btn, kn, pt, red }) => (p) => {
-  const P = plan(p, 19, 12, 764, 413, { bg, ink }), { X, Y } = P, W = { w: 700 }, t = (s, x, y, z = 2, c = ink, o) => s.split('|').forEach((q, i, L) => p.txt(q, X(x), Y(y + (i - (L.length - 1) / 2) * z * 2.6), z, { ...W, c, ...o })), ln = (pts, w = 0.4) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), ink, w), inv = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { f: blk, r: 0.4 }), fr = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { s: ink, lw: 0.4, r: 0.5 });
+  const P = plan(p, 25.8, 18.3, 750.5, 379.5, { bg, ink }), { X, Y } = P, W = { w: 700 }, t = (s, x, y, z = 2, c = ink, o) => s.split('|').forEach((q, i, L) => p.txt(q, X(x), Y(y + (i - (L.length - 1) / 2) * z * 2.6), z, { ...W, c, ...o })), ln = (pts, w = 0.4) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), ink, w), inv = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { f: blk, r: 0.4 }), fr = (a, b, c, d) => p.box(X(a), Y(b), X(c), Y(d), { s: ink, lw: 0.4, r: 0.5 });
   p.line([[0, Y(230)], [100, Y(230)]], 'rgba(0,0,0,.3)', 0.5);
   tech(p, 'TD-3-MO', p.X(X(45)), p.Y(Y(22)), 47, 6.2, ink); t('Modded Out Analog Bass Line Synthesizer', 157, 51, 2.7);
   pairs([307, 339, 371, 469, 501, 534, 566, 598, 630, 663, 695, 727, 759], 'FILTER|IN/FILTER|FM IN/FILTER|CV IN/ACCENT|IN/SLIDE|IN/GATE|IN/CV|IN/SYNC|IN/ACCENT|OUT/GATE|OUT/CV|OUT/FILTER|OUT/PHONES').forEach(([x, s]) => { p.j(X(x), Y(50), '', { r: 3.2, hex: 2 }).nm(s.replace('|', ' ')); t(s, x, 29, 1.7); });
@@ -98,33 +130,34 @@ const mo = ({ bg, ink, blk, on, btn, kn, pt, red }) => (p) => {
 };
 DRUMS['behringer-td-3-mo'] = {
   ...TDB, make: mo, opt: { ppm: 8 },
-  colors: { Silver: tc('#cac7c1', '#cac7c1', { ink: '#17181a', blk: '#17181a', on: '#eceded', btn: '#1b1c1e', kn: '#1a1b1d', pt: '#d8262b', red: '#c5222a', base: '#5a1f1c' }), Yellow: tc('#fdb72a', '#fdb72a', { ink: '#23231f', blk: '#2a2a25', on: '#fdb72a', btn: '#2b2c2e', kn: '#2a2b2d', pt: '#d8262b', red: '#d8432f', base: '#5a1f1c' }), Black: tc('#242426', '#242426', { ink: '#7386a0', blk: '#70849d', on: '#17191c', btn: '#18181a', kn: '#1a1b1d', pt: '#d8262b', red: '#c5222a', base: '#5a1f1c' }) },
+  colors: tdCases('', { Silver: tc('#cac7c1', '#cac7c1', { ink: '#17181a', blk: '#17181a', on: '#eceded', btn: '#1b1c1e', kn: '#1a1b1d', pt: '#d8262b', red: '#c5222a', base: '#3c1817' }), Yellow: tc('#fdb72a', '#fdb72a', { ink: '#23231f', blk: '#2a2a25', on: '#fdb72a', btn: '#2b2c2e', kn: '#2a2b2d', pt: '#d8262b', red: '#d8432f', base: '#3c1817' }), Black: tc('#242426', '#242426', { ink: '#7386a0', blk: '#70849d', on: '#17191c', btn: '#18181a', kn: '#1a1b1d', pt: '#d8262b', red: '#c5222a', base: '#3c1817' }) }),
 };
 
 // ---------------------------------------------------------------- RD-6
-const rd6 = ({ bg, ink, blk, on, btn, kn, face, clear }) => (p) => {
-  const P = plan(p, 0, 18, 1280, 677, { bg, ink }), { X, Y } = P, k = 305 / 1280, W = { w: 700 }, red = '#ff4a35', C16 = R(236, 1101, 16);
+const rd6 = ({ bg, ink, blk, on, face }) => (p) => {
+  const P = plan(p, 11.3, 28.3, 1257.4, 620.7, { bg, ink }), { X, Y } = P, k = 305 / 1280, W = { w: 700 }, red = '#ff4a35', C16 = R(236, 1101, 16);
   const t = (s, x, y, z = 2.6, c = ink, o) => s.split('|').forEach((q, i) => p.txt(q, X(x), Y(y + i * z * 5), z, { ...W, c, ...o })), ln = (pts, w = 0.45, c = ink) => p.line(pts.map(([x, y]) => [X(x), Y(y)]), c, w), inv = (a, b, c, d, q = 0.8) => p.box(X(a), Y(b), X(c), Y(d), { f: blk, r: q }), fr = (a, b, c, d, q = 1, c0 = ink) => p.box(X(a), Y(b), X(c), Y(d), { s: c0, lw: 0.45, r: q });
-  if (clear) inside(p, 2, p.Y(Y(648)));
-  p.line([[0, Y(381)], [100, Y(381)]], 'rgba(0,0,0,.28)', 0.6); p.line([[0, Y(649)], [100, Y(649)]], 'rgba(0,0,0,.3)', 0.5);
-  tech(p, 'RD-6', p.X(X(50)), p.Y(Y(48)), 25.4, 5.8, ink); t('Computer Controlled', 278, 65, 4.7, ink, { w: 560 }); t('Analog Drum Machine', 1128, 65, 4.7, ink, { w: 560 }); tech(p, 'R D - 6', p.X(X(505)), p.Y(Y(660)), 64, 5.2, press(bg));
-  const small = { d: 11, h: 13, c: kn, line: '#17181a', skirt: 1, ticks: 1 }, big = { d: 21, h: 16, c: kn, line: '#17181a', skirt: 1, ticks: 1 };
+  p.line([[0, Y(381)], [100, Y(381)]], 'rgba(0,0,0,.28)', 0.6);
+  tech(p, 'RD-6', p.X(X(50)), p.Y(Y(48)), 25.4, 5.8, ink); t('Computer Controlled', 278, 65, 4.7, ink, { w: 560 }); t('Analog Drum Machine', 1128, 65, 4.7, ink, { w: 560 });
+  const well = (x, y, r) => p.dot(X(x), Y(y), r, 'rgba(8,10,12,.72)'), small = { d: 15, h: 13, c: '#a9abae', shape: 'cut', face: '#dcdedf', ink: '#4c4f52', ticks: 1 }, big = { ...small, d: 23, h: 16 };
+  for (const x of [80, 181, 284, 385, 487, 589, 996, 1098, 1200]) well(x, 164, 8.5); for (const x of [80, 1200, 385, 589]) well(x, x === 80 || x === 1200 ? 311 : 310, 12.5);
   pairs([80, 181, 284, 385, 487, 589, 996, 1098, 1200], 'ACCENT/BASS DRUM/SNARE DRUM/L.H. TOM/CYMBAL ~ CLAP/O.C. HI HAT/DISTORTION/TONE/LEVEL').forEach(([x, s]) => { p.k(X(x), Y(164), small); t(s.replace(' ~ ', '/'), x, 103, 2.7); });
   pairs([669, 731, 793, 854, 916], 'IN/OUT/LT/HT/PHONES').forEach(([x, s], i) => { p.j(X(x), Y(117), '', { r: 3.4, hex: 2 }).nm(i < 2 ? `SYNC ${s}` : i < 4 ? `TRIGGER ${s}` : s); t(s, x, 145, 2.1); const d = i ? -1 : 1; p.poly([[X(x - 3), Y(90 - 3 * d)], [X(x + 3), Y(90 - 3 * d)], [X(x), Y(90 + 3 * d)]], ink); }); t('SYNC', 700, 156, 2.1); t('TRIGGER OUT', 823, 156, 2.1);
   // headings of the middle row
   [['TEMPO', 15, 149, 82], ['SELECT', 159, 278, 231], ['INSTRUMENT', 289, 482, 414], ['MODE', 492, 739, 615], ['DISTORTION', 1002, 1120, 1061], ['VOLUME', 1131, 1265, 1200]].forEach(([s, a, b, m]) => { fr(a, 212, b, 235, 1.4); t(s, m, 224, 3.2); }); inv(159, 212, 184, 235, 1.4); t('6', 172, 224, 3.2, on); inv(289, 212, 348, 235, 1.4); t('TRACK', 318, 224, 3.2, on); for (const x of [155, 283, 487, 744, 996, 1125]) ln([[x, 212], [x, 368]]);
   p.k(X(80), Y(311), big); p.k(X(1200), Y(311), big); t('SLOW', 29, 362, 2.2); t('FAST', 129, 362, 2.2); t('MIN', 1155, 362, 2.2); t('MAX', 1247, 362, 2.2);
-  p.k(X(385), Y(310), { d: 23, h: 16, c: kn, line: '#17181a', ticks: 0, shape: 'bar', turn: 12 }); p.k(X(589), Y(310), { d: 23, h: 16, c: kn, line: '#17181a', ticks: 0, shape: 'bar', turn: 48 });
+  p.k(X(385), Y(310), { d: 22.5, h: 16, c: '#a9abae', ink: '#4c4f52', ticks: 0, shape: 'bar', turn: 12 }); p.k(X(589), Y(310), { d: 22.5, h: 16, c: '#a9abae', ink: '#4c4f52', ticks: 0, shape: 'bar', turn: 48 });
   p.slide([X(219), X(1061)], Y(310), { w: 11, h: 4.4, c: '#1c1d1f' }); t('CY|RD-6', 175, 302, 2.6); t('CP|BR110', 263, 302, 2.6); t('OFF', 1017, 310, 2.7); t('ON', 1101, 310, 2.7);
   [[322, 326, 'AC', 303], [322, 292, 'BD', 303], [339, 262, 'SD', 320], [369, 245, 'LT', 350], [402, 245, 'HT', 422], [431, 262, 'CY/CP', 462], [449, 292, 'OH', 469], [449, 326, 'CH', 469]].forEach(([x, y, s, q], i) => { inv(x - 7, y - 7, x + 7, y + 7, 0.6); t(String(i + 1), x, y + 0.5, 2.4, on); t(s, q, y + 0.5, 2.5); });
   [[651, 263, 'WRITE', 22], [664, 293, 'PLAY', 18], [718, 278, 'TRACK', 24]].forEach(([x, y, s, w]) => { inv(x - w, y - 7, x + w, y + 7, 0.6); t(s, x, y + 0.5, 2.5, on); }); ln([[675, 263], [688, 263], [688, 293], [684, 293]]); ln([[688, 278], [694, 278]]); t('PLAY', 661, 327, 2.5); t('WRITE', 649, 356, 2.5); t('PATTERN', 717, 341, 2.5); ln([[678, 327], [686, 327], [686, 356], [672, 356]]); ln([[686, 341], [692, 341]]);
   p.led(X(870), Y(224), '#ffab30', true, 1.4, steady); if (face) smile(p, p.X(X(870)), p.Y(Y(307)), 27, ink); else { logo(p, p.X(X(870)), p.Y(Y(294)), 22.8, ink); p.word(p.X(X(870)), p.Y(Y(347)), 30, ink); }
   // sequencer: the frames left and right
   const lab = (s, a, b, c, d, z, c0 = ink) => { fr(a, b, c, d, 0.3, c0); t(s, (a + c) / 2, (b + d) / 2 + 0.5, z, c0); };
-  const btn1 = (x, y, w, h) => p.cap(X(x), Y(y), w * k, h * k, '', { c: btn, edge: '#17181a', t: 2.6 });
+  const hole = (a, b, c, d) => { const x = p.X(X(a)), y = p.Y(Y(b)); if (p.bare) p.g.clearRect(x, y, p.X(X(c)) - x, p.Y(Y(d)) - y); p.box(X(a), Y(b), X(c), Y(d), { f: p.bare ? null : bg, s: ink, lw: 0.4, r: 0.2 }); }; // label in the colour of the case; on a clear one that is the plastic itself
+  const btn1 = (x, y, w, h) => p.cap(X(x), Y(y), w * k, h * k, '', { c: '#b7b9bb', edge: '#17181a', t: 2.6 });
   fr(18, 392, 141, 491); fr(1139, 392, 1262, 491); inv(17, 497, 142, 642, 1.2); inv(1138, 497, 1262, 642, 1.2); lab('D.C.', 23, 398, 56, 413, 2.4); lab('BAR RESET', 61, 398, 136, 413, 2.4); t('CLEAR', 80, 436, 2.8); btn1(80, 471, 54, 31); btn1(79, 554, 52, 53); btn1(1200, 471, 53, 31); btn1(1200, 554, 52, 53);
-  p.led(X(79), Y(511), red, true, 1.5, beat(0, 4, 0.6)); t('START / STOP', 80, 602, 2.9, on); ln([[116, 470], [123, 470], [123, 486]], 0.45); ln([[123, 515], [123, 553], [116, 553]], 0.45, on); p.dot(X(115), Y(470), 0.6, ink).dot(X(115), Y(553), 0.6, on); p.box(X(103), Y(491), X(142), Y(508), { f: bg, s: ink, lw: 0.4, r: 0.2 }); t('RAND', 122, 500, 2.6);
-  lab('%', 1183, 398, 1217, 414, 2.8); p.led([X(1174), X(1227)], Y(428), red, false, 1.5, (i) => steady(0, i ? 0 : 1)); t('I', 1160, 428, 3); t('II', 1245, 428, 3); t('PATTERN GROUP', 1200, 445, 2.7); lab('D.S.', 1183, 502, 1217, 517, 2.4, on); lab('WRITE / NEXT', 1156, 593, 1245, 609, 2.8, on); t('TAP|STEP RESET', 1200, 620, 2.6, on); ln([[1165, 470], [1158, 470], [1158, 486]]); ln([[1158, 515], [1158, 553], [1165, 553]], 0.45, on); p.dot(X(1166), Y(470), 0.6, ink).dot(X(1166), Y(553), 0.6, on); p.box(X(1139), Y(491), X(1177), Y(508), { f: bg, s: ink, lw: 0.4, r: 0.2 }); t('SYNC', 1158, 500, 2.6);
+  p.led(X(79), Y(511), red, true, 1.5, beat(0, 4, 0.6)); t('START / STOP', 80, 602, 2.9, on); ln([[116, 470], [123, 470], [123, 486]], 0.45); ln([[123, 515], [123, 553], [116, 553]], 0.45, on); p.dot(X(115), Y(470), 0.6, ink).dot(X(115), Y(553), 0.6, on); hole(103, 491, 142, 508); t('RAND', 122, 500, 2.6);
+  lab('%', 1183, 398, 1217, 414, 2.8); p.led([X(1174), X(1227)], Y(428), red, false, 1.5, (i) => steady(0, i ? 0 : 1)); t('I', 1160, 428, 3); t('II', 1245, 428, 3); t('PATTERN GROUP', 1200, 445, 2.7); lab('D.S.', 1183, 502, 1217, 517, 2.4, on); lab('WRITE / NEXT', 1156, 593, 1245, 609, 2.8, on); t('TAP|STEP RESET', 1200, 620, 2.6, on); ln([[1165, 470], [1158, 470], [1158, 486]]); ln([[1158, 515], [1158, 553], [1165, 553]], 0.45, on); p.dot(X(1166), Y(470), 0.6, ink).dot(X(1166), Y(553), 0.6, on); hole(1139, 491, 1177, 508); t('SYNC', 1158, 500, 2.6);
   // scale switch and the note table
   fr(147, 392, 1134, 642); p.box(X(168), Y(411), X(189), Y(475), { f: '#0b0b0c', r: 0.4 }); p.solid.add(cham(4.4, 6.2, 4.5, 0.4), p.at(p.X(X(178.5)), p.Y(Y(460))), rgb('#1f2022')); [[423, 4], [436, 3], [449, 2], [461, 1]].forEach(([y, s], i) => { t(String(s), 155, y, 2.4); p.dot(X(163), Y(y), 0.4, ink); const e = [402, 428, 453, 478][i]; ln([[192, y], [196, y], [200, e], [204, e]], 0.4); }); t('SCALE|FUNCTION', 177, 497, 2.6); btn1(178, 554, 31, 54);
   const note = (x, y, z, flag, c = on) => { p.dot(X(x), Y(y + 5 * z), 0.62 * z, c); ln([[x + 2.2 * z, y + 5 * z], [x + 2.2 * z, y - 7 * z]], 0.35, c); if (flag) ln([[x + 2.2 * z, y - 7 * z], [x + 6 * z, y - 2 * z]], 0.5, c); };
@@ -132,7 +165,7 @@ const rd6 = ({ bg, ink, blk, on, btn, kn, face, clear }) => (p) => {
   C16.forEach((x, i) => { if (i) ln([[x - 28.8, 489], [x - 28.8, 580], [x - 25, 587]], i % 4 ? 0.4 : 1.4); ln([[x - 25, 587], [x + 25, 587]], 0.4); p.led(X(x), Y(511), red, false, 1.5, (_, r) => chase(16, { prog: [0, 2, 7, 10, 11, 14, 15] })(i, r)); btn1(x, 554, 30, 53); t(String(i + 1), x, 602, 2.6); inv(x - 16, 621, x + 16, 636, 0.6); t(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '100', '200', 'CPY', 'PST', 'DEL', 'INS'][i], x, 629, 2.9, on); });
   pairs(C16.slice(0, 8), 'INT/MIDI/USB/TRIG/1PPS/2PPQ/24PPQ/48PPQ').forEach(([x, s]) => t(s, x, 497, 2)); lab('LAST STEP', 149, 594, 217, 610, 2.5); ln([[217, 602], [228, 602]], 0.8); ln([[147, 614], [1134, 614]]); inv(157, 620, 201, 637, 0.6); t('BAR', 179, 629, 3, on); ln([[201, 629], [213, 629]], 1.1, blk);
 };
-DRUMS['behringer-rd-6'] = { size: [305, 165, 22, 41], verified: true, tall: 56, make: rd6, opt: { ppm: 8 }, colors: TEN([rdBack, [12, 56]]) };
+DRUMS['behringer-rd-6'] = { ...TDB, make: rd6, opt: { ppm: 8 }, colors: tdCases('R D - 6', TEN(), 1) };
 
 // ---------------------------------------------------------------- RD-9
 const rd9 = (p) => {

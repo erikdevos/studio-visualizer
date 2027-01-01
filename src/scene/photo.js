@@ -52,7 +52,7 @@ class Develop {
     const { w, h } = this, raw = new Uint8Array(w * h * 4); await this.r.readRenderTargetPixelsAsync(this.out, 0, 0, w, h, raw);
     const img = new ImageData(w, h); for (let y = 0; y < h; y++) img.data.set(raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(img, 0, 0); return c;
   }
-  dispose() { for (const t of [this.pass.base, this.pass.mix, this.sum, this.mean, this.out]) t.dispose(); this.pass.contact.dispose(); this.pass.quad.material.dispose(); for (const q of [this.add, this.part]) q.material.dispose(); this.bloom.dispose(); this.finish.dispose(); }
+  dispose() { for (const t of [this.pass.base, this.pass.mix, this.sum, this.mean, this.out]) t.dispose(); this.pass.contact.dispose(); this.pass.spill.dispose(); this.pass.quad.material.dispose(); for (const q of [this.add, this.part]) q.material.dispose(); this.bloom.dispose(); this.finish.dispose(); }
 }
 
 const store = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
