@@ -118,7 +118,9 @@ If something is off, fix it and look again. Two or three rounds per device is no
   straight away, without asking: the push updates the GitHub Pages app. The user asked for this as the standing rule.
   Look at `git status` first, and name other finished work that goes along. Never force-push. If a check fails or the
   remote has moved on in a way that conflicts, don't push but tell the user.
-- Check that the "Deploy to GitHub Pages" run succeeds (`gh run watch <id> --exit-status`), and say so in the report.
+- Check that the "Deploy to GitHub Pages" run succeeds and say so in the report. `gh` is not installed; the repository
+  is public, so ask `https://api.github.com/repos/erikdevos/studio-visualizer/actions/runs?head_sha=<full sha>` with curl
+  every few seconds until `status` is `completed` (about half a minute).
 
 ## Several devices in one request
 
