@@ -27,8 +27,12 @@ import { TEENAGE } from './teenage.js';
 import { MONOTRONS } from './monotrons.js';
 import { ELECTRIBES } from './electribes.js';
 import { MICROKORGS } from './microkorgs.js';
+import { MICROKORG_XLS } from './microkorgxl.js';
 import { VINTAGE } from './vintage.js';
 import { TB303 } from './tb303.js';
+import { TR808 } from './tr808.js';
+import { TR909 } from './tr909.js';
+import { BOUTIQUES } from './boutiques.js';
 import { MOOGS } from './moogs.js';
 import { MATRIARCH } from './matriarch.js';
 import { EUROS } from './euros.js';
@@ -36,7 +40,7 @@ import { LMDRUM } from './lmdrum.js';
 import { THEREMINS } from './theremins.js';
 import { VOLCAMIX } from './volcamix.js';
 
-export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS, ...ELECTRIBES, ...MICROKORGS, ...VINTAGE, ...TB303, ...EUROS, ...LMDRUM, ...THEREMINS, ...MOOGS, ...MATRIARCH, ...VOLCAMIX };
+export const DEVICES = { ...SQ64, ...REPLICAS, ...ARTURIA, ...MINIS, ...VOLCAS, ...FM1, ...FREAKS, ...DESKTOPS, ...KORGS, ...CIRCUITS, ...NTS, ...LOGUES, ...DRUMS, ...B2600, ...PEDALS, ...CONTROLLERS, ...POLYS, ...AIRAS, ...MICROS, ...MIXERS, ...GROOVES, ...DIGIS, ...TEENAGE, ...MONOTRONS, ...ELECTRIBES, ...MICROKORGS, ...MICROKORG_XLS, ...VINTAGE, ...TB303, ...TR808, ...TR909, ...BOUTIQUES, ...EUROS, ...LMDRUM, ...THEREMINS, ...MOOGS, ...MATRIARCH, ...VOLCAMIX };
 const def = (id, size, opt, draw) => { DEVICES[id] = { size, opt, draw }; };
 
 
@@ -80,7 +84,6 @@ def('roland-sh-4d', [365, 260, 38, 62], { body: '#17181a' }, (p) => { p.bg('#1b1
 const BQ = [308, 128, 34, 48];
 def('roland-jx-08', BQ, { body: '#3a3b3d', cheeks: ['#2a2b2d', 3] }, (p) => { p.bg('#48494b').txt('Roland', 6, 7, 5, { w: 700 }).txt('JX-08', 93, 84, 9, { w: 700 }).b([4, 8], 24, 7, 6, { c: ['#4fb8ff', '#e0342a'], lit: 0.5 }).b([4, 8], 40, 7, 6, { c: ['#4fb8ff', '#ece9df'], lit: 0.5 }).k([15, 22], 24, 'sm:10').s(R(30, 95, 17), 35, 40).scr(16, 45, 27, 60, { t: 'A-11' }).b(R(5, 82, 16), 86, 13, 11, { c: '#ece9df' }).b(R(30, 62, 6), 66, 9, 6, { c: ['#e0342a', '#2c2d30'], lit: [0.5, 0] }); });
 def('roland-jd-08', BQ, { body: '#3a3b3d', cheeks: ['#2a2b2d', 3] }, (p) => { p.bg('#424346').txt('JD-08', 6, 90, 8, { w: 700 }).scr(5, 58, 17, 74, { t: 'A-11' }); for (const v of [14, 30, 46]) p.b([4, 9, 14], v, 9, 7); p.s([...R(24, 50, 8), ...R(68, 95, 8)], 24, 32).s(R(24, 95, 20), 63, 32, { c: '#17181a' }).b(R(24, 95, 16), 92, 11, 8, { c: '#2c2d30' }).b(R(54, 64, 3), 20, 9, 7, { c: '#8fb8ff', lit: 0.4 }); });
-def('roland-tr-08', BQ, { body: '#3a3733', cheeks: ['#2a2826', 3] }, (p) => { p.bg('#45413c').txt('Roland', 81, 7, 5, { w: 700, c: '#e87a33' }).txt('Rhythm Composer TR-08', 82, 94, 5, { w: 600, c: '#e87a33' }).scr(5, 24, 15, 38, { t: '120.0' }).k(10, 58, 'wtop:18').b(10, 82, 16, 9, { c: '#e6a03a' }).k([30, 38], 26, 'dk:16', '', {}).b(30, 54, 10, 9, { c: '#e0342a', lit: 0.4 }); for (const v of [22, 38, 54]) p.k(R(49, 90, 10), v, { d: 6.5, h: 9, c: ['#e87a33', '#ece9df'], line: '#17181a', ticks: 0 }); p.b(R(32, 87, 16), 77, 9, 11, { c: [0, 1, 2, 3].flatMap((i) => Array(4).fill(['#d8412f', '#e98a2b', '#e8c53a', '#f1ecd9'][i])), lit: R(0, 15, 16).map((i) => (i % 4 ? 0 : 0.6)) }).b(94, 77, 13, 9, { c: '#e6a03a' }); });
 def('roland-tr-09', BQ, { body: '#dcd8c8', cheeks: ['#c9b98a', 3] }, (p) => { p.bg('#e4e0d2').ink = '#33383b'; p.txt('Roland', 7, 8, 5, { w: 700 }).txt('RHYTHM COMPOSER', 86, 8, 5, { c: '#e0702a', w: 700 }).txt('TR-09', 9, 20, 8, { w: 700 }).b([9, 18], 38, 12, 9, { c: '#f6e9b8' }).scr(33, 50, 43, 62, { t: '1', bg: '#1a0605' }); for (const v of [22, 36]) p.k(R(30, 94, 14), v, { d: 7, h: 10, c: '#6a6f72', line: '#fff', ticks: 0 }); p.b([10, 19], 60, 9, 6, { c: '#8fb0a0' }).b([10, 19], 76, 9, 6, { c: ['#e0702a', '#8fb0a0'] }).led(R(26, 26, 1), 60).b(R(31, 90, 16), 78, 9, 10, { c: '#f1eee2', lit: 0 }).led(R(31, 90, 16), 69, '#ff4a35', false, 0.8).led([31, 46.7, 62.5, 78], 69).k(47.5, 56, 'sm:9').b(R(56, 92, 7), 58, 10, 6, { c: '#e0a07a' }); });
 def('roland-tr-06', BQ, { body: '#b9bfc8', cheeks: ['#8d929c', 3] }, (p) => { p.bg('#c6ccd6').ink = '#22262b'; p.txt('Roland', 9, 11, 6, { w: 700 }).txt('Drumatix', 89, 11, 7, { w: 700 }).txt('TR-06', 92, 42, 5, { w: 600 }); const s = { d: 11, h: 11, c: '#dfe3e8', line: '#22262b', ticks: 1 }; p.k(R(29, 62, 6), 27, s).k([84, 90, 96], 27, s).k([27, 42], 45, { ...s, d: 15 }).j([67, 72, 77], 24).j([67, 72, 77], 34).scr(59, 40, 69, 52, { t: '128.0' }).box(1, 54, 99, 98, { f: '#1a1b1d' }).b(8, 76, 15, 14, { c: '#c9ccd2' }).b([91], 72, 14, 9, { c: '#c9ccd2' }).b(R(20, 83, 16), 76, 9, 15, { c: '#dfe3e8' }).led(R(20, 83, 16), 63, '#ff4a35', false, 0.8).led([20, 36.8, 53.6, 70.4], 63); });
 const C808 = [0, 1, 2, 3].flatMap((i) => Array(4).fill(['#ff4a35', '#ff8a3a', '#f0d25a', '#f1ecd9'][i]));

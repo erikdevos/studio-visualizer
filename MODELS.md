@@ -13,11 +13,13 @@ Picked from the best-seller lists on Reverb.
 
 ## Added later
 
-- [x] Korg microKORG (also Platinum, Crystal and the limited editions: reverse keys, Black & Red, Black & Black, Gold), microKORG S, microKORG XL+, microKORG2
+- [x] Korg microKORG (also Platinum, Crystal and the limited editions: reverse keys, Black & Red, Black & Black, Gold), microKORG S, microKORG XL (also red and beige), microKORG XL+ (also Black & Black and Black & Red), microKORG2. XL and XL+: the slope of the case and the height of the tray are measured from photos, no straight side view was found; the microphone is not drawn
 - [x] Korg Electribe EA-1, ER-1, ES-1, EM-1, EMX-1, ESX-1, electribe, electribe sampler (no official size found for the ER-1, ES-1 and ESX-1)
 - [x] Korg volca mix
 - [x] Roland JUNO-60, JUPITER-8 (sockets at the back are in the right area, the exact order is not checked)
 - [x] Roland TB-303 (height of the case at the front and back is measured from photos)
+- [x] Roland TR-808 (height of the case at the front and back is measured from photos; published total height is 110 mm in the service notes and 105 mm in the owner's manual)
+- [x] Roland TR-909 (the published height of 105 mm is the rear edge, feet included; the front edge, the slope and the height of the knobs are measured from photos)
 - [x] Behringer Proton (424 × 136 × 94 mm is published; the slope of the case follows the other Eurorack-format models)
 - [x] Behringer CAT (height is published as both 87 and 93 mm; 93 is used. The slope follows the other Behringers of this format)
 - [x] Behringer JT-2 (the slope follows the other Behringers of this format; the slanted step in the back is drawn flat)
@@ -42,7 +44,8 @@ Picked from the best-seller lists on Reverb.
 ## Roland, Moog and Arturia
 
 - [ ] 10. Roland TR-6S
-- [ ] 11. Roland TR-06, TR-08, TR-09
+- [x] 11a. Roland TR-08 (the case is 123 mm deep and flat, measured in photos; the published 130 mm includes the volume knob at the back)
+- [ ] 11b. Roland TR-06, TR-09
 - [ ] 12. Roland JX-08, JD-08
 - [ ] 13. Roland SH-4d
 - [x] 14a. Moog Mother-32, DFAM, Subharmonicon (the published depth of 133 mm is the length of the sloping panel; the case measures about 141 mm in a side photo)

@@ -67,33 +67,6 @@ MICROKORGS['korg-microkorg'] = { ...ONE_SIZE, colors: {
 } };
 MICROKORGS['korg-microkorg-s'] = { ...ONE_SIZE, colors: { White: V1({ s: 1, body: '#e9e7df', panel: '#e4e2da', ink: '#4b3f2c', voc: '#6d6350', head: '#8f7d5d', headInk: '#fbfaf5', logo: '#85775c', cheek: '#dcc29c', knob: '#f0efea', line: '#3c342a', cap: '#eceded', btn: '#8d9388', lit: '#ffc23a', oct: '#b6e83a', big: ['#f2f1ec', '#dcdad2'], wheel: '#ecebe4', screw: '#4a4640' }) } };
 
-// ---------------------------------------------------------------- microKORG XL+, 0.525 mm per px
-const XL = 0.525, XBG = '#1d2224';
-MICROKORGS['korg-microkorg-xl-plus'] = {
-  size: [556, 231, 30, 58], tall: 73, verified: true,
-  opt: { body: XBG, keys: 37, kd: 102, lip: 8, margin: [81.2, 23.1], keyColors: ['#f6f6f4', '#141517'], ppm: 7, rear: back([['dc', 88, 'DC 9V'], ['sw', 84.5], ['usb', 77.6, 'USB'], ['din', 69.8, 'MIDI IN'], ['din', 65.9, 'OUT'], ['kn', 37, 'LEVEL'], ['big', 30.6, 'AUDIO IN'], ['big', 18.5, 'PHONES'], ['big', 15.3, 'R'], ['big', 12, 'L/MONO']], '#e6e7e8', 'microKORG XL+', 50),
-    side: (s) => { s.bg(XBG); const u = (x) => ((x - 70) / 154.6) * 100, v = (y) => ((y - 477) / 194) * 100; for (const x of [125, 180]) { s.box(u(x - 17), v(507), u(x + 17), v(601), { f: '#121516', r: 3 }); wheel(s, u(x), v(554), 14.2, 44, 9, '#121314'); } } },
-  draw: (p) => {
-    const ink = '#eceded', P = plan(p, 70, 231, 1059, 246, { bg: XBG, ink }), T = tools(p, P, XL, { ink, lit: '#ffb52e', led: '#ffb52e', w: 620 }), { X, Y, at, g, t, l, r, box, light, ln } = T, z = 2.2;
-    box(83, 247, 1117, 476, { f: '#1f2527', s: '#121516', lw: 0.8, r: 1.5 }); box(93, 315, 1106, 466, { f: '#191d1f', s: '#0e1011', lw: 0.6, r: 2 }); T.screws([[579, 263], [618, 303], [111, 327], [592, 326], [110.5, 453.5], [591, 453], [793, 325.5], [1088, 325], [792.5, 452], [1087.5, 452]], '#d8dadc');
-    { const m = at(600, 285); p.solid.add(wide(10, 1.2), p.at(...m), rgb('#0b0c0d')); p.metal.add(hoop(9.4, 8.2, 2), p.at(...m), rgb('#3a3d40')); for (const [a, b] of [[-3, -2], [3, -2], [0, 3]]) p.metal.add(discGeo(0.9, 1.8), p.at(m[0] + a, m[1] + b), rgb('#c9ccce')); }
-    korg(p, X(135.5), Y(341), 7.2, ink); t('microKORG', 186, 337, 5, { w: 420, st: 'normal' }); t('SYNTHESIZER/VOCODER', 186, 346.5, 1.9); t('XL', 225, 341, 9, { w: 850, it: 'italic', st: 'normal' }); t('+', 236.5, 332, 7, { w: 900, st: 'normal' });
-    for (const a of [[113, 352, 239, 445], [245.5, 334, 602, 444], [782.5, 334, 1086.5, 444]]) box(...a, { s: ink, lw: 0.5, r: 2.6 });
-    const kn = (x, y, d = 15, turn = 0) => { const m = p.at(...at(x, y), (-turn * Math.PI) / 180); p.shade(...at(x, y), d * 0.7); p.solid.add(wide(d / 2, 12), m, rgb('#17191b')); p.metal.add(wide(d * 0.42, 0.5), m.clone().multiply(p.lift(11.9)), rgb('#3c4043')); p.solid.add(bar(0.9, d * 0.34), m.clone().multiply(p.lift(12)).multiply(up(d * 0.26)), rgb('#f4f4f2')); };
-    t('VOLUME', 142, 361, z); kn(138, 383, 15, 30); t('TEMPO', 202, 361, z); light(217, 361, true, { m: beat(0, 4, 0.1) }); kn(196.5, 384, 15, -10); t('OCTAVE', 172, 407, z); t('DOWN', 143, 414, z); t('UP', 201.5, 414, z); light(143, 423.5, true); light(201.5, 423.5, false); p.lever(X(172), Y(424), 10, 5.4, 0, 0, { len: 7 });
-    t('BANK|SELECT', 266, 365, z); p.lever(X(265), Y(395), 6, 14, 0, -1, { len: 8 }); t('A', 277, 388, z); t('B', 277, 410, z);
-    [[364.7, 'PROGRAM GENRE', ["70'S VINTAGE", 'ROCK', 'POP', 'HIPHOP', 'DANCE', 'DUBSTEP', 'ELECTRONICA', 'FAVORITE'], 3], [520.6, 'PROGRAM CATEGORY', ['POLY SYNTH', 'BASS', 'LEAD', 'ARP/MOTION', 'PAD/STRINGS', 'KEYBOARD/BELL', 'S.E./HIT', 'VOCODER/|AUDIO IN'], 0]].forEach(([x, s, list, sel]) => {
-      t(s, x, 342, 2.5); const [a, b] = at(x, 399), m = p.at(a, b); p.dot(X(x), Y(399), 22.4, '#f3f3f1'); for (let i = 0; i < 8; i++) { const e = ((-112 + i * 32) * Math.PI) / 180; p.txt(String(i + 1), ((a + Math.sin(e) * 19.3) * 100) / p.w, ((b - Math.cos(e) * 19.3) * 100) / p.l, 3.6, { c: '#1a1b1d', w: 800 }); }
-      p.shade(a, b, 19); p.solid.add(wide(16.4, 13), m, rgb('#17181a')); p.metal.add(wide(15.2, 0.6), m.clone().multiply(p.lift(12.8)), rgb('#33373a')); const e = ((-112 + sel * 32) * Math.PI) / 180; p.solid.add(bar(1.2, 5), p.at(a, b, -e).multiply(p.lift(13.2)).multiply(up(12)), rgb('#f4f4f2'));
-      list.forEach((q, i) => { const [dx, dy, al] = [[-45, 14, 'right'], [-47, -10, 'right'], [-37, -33, 'right'], [-20, -46, 'right'], [16, -46, 'left'], [35, -33, 'left'], [45, -10, 'left'], [44, 16, 'left']][i]; t(q, x + dx, 399 + dy, 2.3, { a: al }); });
-    });
-    p.scr(X(640), Y(338.5), X(744.5), Y(393.5), { t: ['micro', 'KORG XL+'], c: '#2a1a04', bg: '#ffb02e', size: 9.4, back: 0.8, frame: '#0b0c0d' });
-    [['ARP ON', 630.5, 1], ['VOCODER', 671.5, 1], ['WRITE', 713], ['EXIT/SHIFT', 754]].forEach(([s, x, on]) => { light(x, 411, !!on); s === 'WRITE' ? T.tag(s, x, 422, 2.2, ink, '#17181a') : t(s, x, 422, 2.2); T.btn(x, 436.5, 37, 13, { c: '#131617', edge: '#050606', h: 2 }); });
-    t('ORIGINAL|VALUE', 811, 358, 2.1); light(811, 369, true); kn(848, 369.5, 16, 40); const C = [873, 927, 984, 1041], rows = [348, 356.5, 365.5, 374.5, 383, 392]; ['ASSIGN,ASSIGN 1,ASSIGN 2,ASSIGN 3', 'FILTER,TYPE,CUTOFF,RESONANCE', 'AMP EG,ATTACK,DECAY,RELEASE', 'EFFECT,FX1 DRY/WET,FX2 DRY/WET,FX1 CONTROL1', 'ARP,TYPE,LATCH,GATE TIME', 'FULL EDIT,PAGE,PARAMETER,VALUE'].forEach((s, i) => { const A = s.split(','), y = rows[i]; l(A[0], 856 + [0, 7, 10, 10, 7, 0][i], y, 2); A.slice(1).forEach((q, j) => { t(q, C[j + 1], y, 2); const h = q.length * 1.15 + 3; ln([[C[j + 1] - 27, y], [C[j + 1] - h, y]], 0.25); ln([[C[j + 1] + h, y], [C[j + 1] + 27, y]], 0.25); }); });
-    t('TIMBRE SELECT', 846.5, 407, 2.1); p.lever(X(846.5), Y(421), 11, 5.4, 0, 0, { len: 7 }); t('1', 817, 412, 2); t('2', 876, 412, 2); light(817, 421, true); light(876, 421, false); kn(929, 420, 14.4, -50); kn(986, 420, 14.4, 15); kn(1043.5, 420, 14.4, 60);
-  },
-};
-
 // ---------------------------------------------------------------- microKORG2, 0.4555 mm per px
 const M2 = 0.4555, TICK = ['#ff8a2a', '#3a8dff', '#ffd23a', '#ff4038', '#9a62ff'];
 const newer = (q) => (p) => {

@@ -114,7 +114,11 @@ If something is off, fix it and look again. Two or three rounds per device is no
 - `MODELS.md`: tick the device off, or add it under "Added later", with what could not be confirmed.
 - Tell the user what was added, per device; what you took the request to mean if it was open; which sizes or socket
   positions are estimates; and the sources.
-- Commit or push only when they ask.
+- Once the device is in and step 5 passes (`check`, the build, and a look from every side), commit to `main` and push
+  straight away, without asking: the push updates the GitHub Pages app. The user asked for this as the standing rule.
+  Look at `git status` first, and name other finished work that goes along. Never force-push. If a check fails or the
+  remote has moved on in a way that conflicts, don't push but tell the user.
+- Check that the "Deploy to GitHub Pages" run succeeds (`gh run watch <id> --exit-status`), and say so in the report.
 
 ## Several devices in one request
 

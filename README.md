@@ -31,7 +31,7 @@ Everything can be undone. To begin again, the save icon at the top has "Clear th
 
 ## Gear
 
-There are 168 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
+There are 171 devices from 18 brands: synths, drum machines, samplers, sequencers, effects, pedals and mixers. Many come in several versions or colours.
 
 - **Find it:** search by name, brand or series, or filter by kind, brand and series.
 - **My gear:** tap the star on what you own, and the list shows only that.
@@ -253,10 +253,14 @@ A device gets versions through `colors` + `make`; `opt` inside a version can cha
 - `src/models/nts.js`: Korg NTS-1, NTS-1 mkII and NTS-3.
 - `src/models/monotrons.js`: Korg monotron, monotron DELAY and monotron DUO, which share one case, and the monotribe.
 - `src/models/electribes.js`: eight Korg Electribes: the EA-1, ER-1, ES-1 and EM-1 share one case, as do the EMX-1 and ESX-1, and the electribe and electribe sampler. It also holds helpers for panels measured in a photo (`tools()`) and for sockets at the back (`sockets()`).
-- `src/models/microkorgs.js`: Korg microKORG in seven versions (with the limited editions), microKORG S, XL+ and microKORG2.
+- `src/models/microkorgs.js`: Korg microKORG in seven versions (with the limited editions), microKORG S and microKORG2.
+- `src/models/microkorgxl.js`: Korg microKORG XL (also red and beige) and XL+ (also Black & Black and Black & Red). They share one stepped case on a wider tray.
 - `src/models/volcamix.js`: Korg volca mix. Unlike the other Volcas it is flat, and every socket sits on top.
 - `src/models/vintage.js`: Roland JUNO-60 and JUPITER-8.
 - `src/models/tb303.js`: Roland TB-303 Bass Line.
+- `src/models/tr808.js`: Roland TR-808 Rhythm Composer, with side pieces of its own and all 18 jacks on the back. The round lettering comes from `boutiques.js`.
+- `src/models/tr909.js`: Roland TR-909 Rhythm Composer, with the hollow side pieces, the back that leans forward and all its sockets.
+- `src/models/boutiques.js`: Roland TR-08, with the case, dock and back that the Roland Boutiques share. The published depth of 130 mm includes the volume knob at the back.
 - `src/models/euros.js`: Behringer Proton, CAT and JT-2.
 - `src/models/lmdrum.js`: Behringer LM Drum.
 - `src/models/moogs.js`: Moog Mother-32, DFAM and Subharmonicon, which share the 60 HP case with wooden ends and a step at the back.
