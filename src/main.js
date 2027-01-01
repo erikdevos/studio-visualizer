@@ -1,0 +1,66 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './ui/style.css';
+import { Stage } from './scene/stage.js';
+import { Studio } from './studio.js';
+import { mountUI } from './ui/ui.js';
+import { Clock } from './scene/clock.js';
+import * as store from './store.js';
+import { example } from './example.js';
+
+// panel lettering is drawn on canvases, so the font has to be there first
+await Promise.all(['600', '700', '800'].map((w) => document.fonts.load(`${w} 12px "Archivo Variable"`))).catch(() => {});
+
+const stage = new Stage(document.getElementById('stage')), studio = new Studio(stage), history = new store.History(), clock = new Clock(studio);
+const save = () => store.saveCurrent(studio.state);
+const load = (state) => { studio.load(state); ui.sync(); ui.show(); ui.refreshCards(); };
+const open = (raw) => { load(store.sanitize(structuredClone(raw))); history.push(studio.state); save(); ui.sync(); actions.view('angle'); };
+
+const actions = {
+  undo() { const s = history.undo(); if (s) { load(s); save(); } },
+  redo() { const s = history.redo(); if (s) { load(s); save(); } },
+  view: (v) => stage.view(v, studio.desk, studio.desks.length > 1 ? studio.bounds() : null),
+  /** what is selected fills the view, or else the whole desk */
+  fit: () => (studio.sel ? studio.focus() : stage.overview(studio.bounds())),
+  resetCables() { Object.assign(studio.state.cables, { add: [], cut: [], tint: {}, via: {}, auto: true }); studio.wires.mark(); studio.commit(); },
+  play() { clock.toggle(); studio.commit(); },
+  open, example: () => open(example()),
+  clear() { studio.load(store.sanitize({ ...studio.state, items: [] })); studio.commit(); },
+  picture() {
+    stage.sharpen(); studio.hover = 0; studio.select(0); studio.showFrame(); studio.ring.visible = false; studio.wires.update(); stage.composer.render(); studio.ring.visible = true;
+    stage.renderer.domElement.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-studio.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+  },
+};
+const ui = mountUI(studio, history, actions, clock);
+studio.on.change = () => { history.push(studio.state); save(); ui.sync(); ui.refreshCards(); };
+
+const fromLink = async () => {
+  const s = await store.fromHash(location.hash); if (!s) { if (location.hash.startsWith('#s=')) ui.toast('This share link is damaged, so it could not be opened.'); return false; }
+  const cur = store.loadCurrent(); if (cur?.items.length && JSON.stringify(cur) !== JSON.stringify(s)) store.saveAs('My setup before the shared link', cur);
+  window.history.replaceState(null, '', location.pathname); open(s); return true;
+};
+if (!(await fromLink())) open(store.loadCurrent() || example());
+addEventListener('hashchange', fromLink);
+stage.start((now) => { studio.wires.tick(now); if (stage.dirty > 0) studio.glow.place(); const on = clock.tick(now); ui.beat(on ? clock.pos : -1); return on && studio.state.view.lit; });
+if (import.meta.env.DEV) window.app = { stage, studio, store, history, clock };
+
+const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room' };
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input:not([type=range]), select, textarea')) return;
+  const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), it = studio.item(studio.sel), step = e.shiftKey ? 0.05 : 0.01, turn = Math.PI / 12, range = e.target.matches('input[type=range]'), nav = !cmd && !e.altKey;
+  if (k === ' ' && !cmd && !e.repeat && !e.target.matches('button, summary, a')) { e.preventDefault(); actions.play(); }
+  else if (VIEW_KEYS[k] && !cmd && !e.altKey && !e.repeat) studio.setView(VIEW_KEYS[k]);
+  else if (cmd && k === 'z') { e.preventDefault(); e.shiftKey ? actions.redo() : actions.undo(); }
+  else if (cmd && k === 'd' && it) { e.preventDefault(); studio.duplicate(); }
+  else if (nav && (k === '+' || k === '=')) stage.controls.zoomBy(-0.22);
+  else if (nav && (k === '-' || k === '_')) stage.controls.zoomBy(0.22);
+  else if (nav && k === 'f' && !e.repeat) actions.fit();
+  else if (nav && k === '?') ui.help(true);
+  else if (nav && !range && k.startsWith('arrow') && (!it || studio.link) && !e.target.matches('[role=tab]')) { e.preventDefault(); stage.controls.press(e); }
+  else if (k === 'escape') { if (stage.controls.tool) stage.controls.setTool(null); else if (studio.link) studio.connect(null); else if (studio.haul) studio.haulEnd(true); else if (studio.pull) studio.pullEnd(true); else if (studio.drag) studio.end(e, true); else studio.select(0); ui.menu(false); ui.help(false); }
+  else if (studio.wire && !cmd && (k === 'delete' || k === 'backspace')) { e.preventDefault(); studio.removeWire(); }
+  else if (!it && nav && studio.deskMode && !studio.haul && (k === 'r' || k === '[' || k === ']')) studio.turnDesk(k === ']' || (k === 'r' && e.shiftKey) ? -turn : turn);
+  else if (!it || cmd || studio.link) return;
+  else if (k === 'delete' || k === 'backspace') { e.preventDefault(); studio.remove(); }
+  else if (k === 'r' || k === '[' || k === ']') { studio.rotate(it.r + (k === ']' || (k === 'r' && e.shiftKey) ? -turn : turn)); if (!studio.drag) studio.commit(); ui.inspect(); }
+  else if (!range && k.startsWith('arrow')) { e.preventDefault(); studio.nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0); }
+});
