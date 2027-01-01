@@ -12,6 +12,6 @@ export function example() {
   put('monitor-5', -0.62, -0.24, { r: 0.3 }); put('monitor-5', 0.62, -0.24, { r: -0.3 });
   put('korg-volca-sample', -0.31, 0.08); put('korg-volca-drum', -0.105, 0.08); put('korg-volca-kick', 0.1, 0.08); put('roland-aira-s-1', 0.31, 0.08);
   put('korg-sq-64', -0.05, 0.25); put('behringer-jt-4000m-micro', 0.22, 0.25);
-  put('generic-mixer-6fx', 0.6, 0.12); put('lamp-arm', -0.66, 0.06, { r: 0.9, o: { reach: 300 } });
+  put('alesis-multimix-8-usb', 0.6, 0.12); put('lamp-arm', -0.66, 0.06, { r: 0.9, o: { reach: 300 } });
   return s;
 }

@@ -63,7 +63,8 @@ export class Lights extends THREE.Mesh {
 let shown = 120, timer = 0;
 const screens = new Set();
 export const tempoText = () => `${shown}.0`;
-export const onTempo = (paint) => screens.add(paint);
+/** returns how to stop it */
+export const onTempo = (paint) => { screens.add(paint); return () => screens.delete(paint); };
 
 export class Clock {
   constructor(studio) { this.st = studio; this.pos = 0; this.last = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }

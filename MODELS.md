@@ -5,12 +5,18 @@ Everything that is not on this list has already been redrawn.
 
 A step is done when the front, the controls, the size, the back sockets and the running lights match the photos, and it has been checked in the browser.
 
+## Most popular first
+
+Picked from the best-seller lists on Reverb.
+
+- [x] Elektron Digitakt II, Roland TR-8S, Roland SP-404MKII, Teenage Engineering OP-1 field, Teenage Engineering PO-33 K.O! (its size is measured from a photo, no official figure found)
+
 ## Your own gear first
 
 - [x] 1. Korg SQ-64
 - [x] 2. Roland AIRA S-1 (second look), J-6, T-8
 - [x] 3. Behringer JT-4000M Micro (second look), JT-4000 Micro, UB-1 Micro
-- [ ] 4. 6-channel mixer with FX: needs its brand and model
+- [x] 4. Alesis MultiMix 8 USB, and six Behringer XENYX mixers: 502S, 802S, 1202SFX, QX1204USB, QX1832USB, QX2442USB
 
 ## Behringer and Korg
 
@@ -22,10 +28,10 @@ A step is done when the front, the controls, the size, the back sockets and the 
 
 ## Roland, Moog and Arturia
 
-- [ ] 10. Roland TR-8S, TR-6S
+- [ ] 10. Roland TR-6S
 - [ ] 11. Roland TR-06, TR-08, TR-09
 - [ ] 12. Roland JX-08, JD-08
-- [ ] 13. Roland SH-4d, SP-404MKII
+- [ ] 13. Roland SH-4d
 - [ ] 14. Moog Mother-32, DFAM, Subharmonicon
 - [ ] 15. Moog Matriarch
 - [ ] 16. Arturia MiniBrute 2S, DrumBrute Impact
@@ -33,10 +39,10 @@ A step is done when the front, the controls, the size, the back sockets and the 
 
 ## Elektron and Teenage Engineering
 
-- [ ] 18. Elektron Digitakt, Digitakt II, Digitone, Digitone II, Syntakt
+- [x] 18. Elektron Digitakt, Digitone, Digitone II, Syntakt
 - [ ] 19. Elektron Model:Cycles
-- [ ] 20. Teenage Engineering PO-12, PO-14, PO-32, PO-33
-- [ ] 21. Teenage Engineering OP-1 field, OP-Z
+- [ ] 20. Teenage Engineering PO-12, PO-14, PO-32
+- [ ] 21. Teenage Engineering OP-Z
 
 ## Others
 

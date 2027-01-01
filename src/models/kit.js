@@ -15,7 +15,7 @@ export const R = (a, b, n) => Array.from({ length: n }, (_, i) => (n === 1 ? a :
 
 // ---------------------------------------------------------------- geometry
 const geoCache = new Map();
-const cached = (key, make) => {
+export const cached = (key, make) => {
   if (!geoCache.has(key)) {
     let g = make();
     if (g.index) g = g.toNonIndexed();
@@ -42,7 +42,7 @@ export const cham = (w, h, t, c = 0.6) => cached(`c${w.toFixed(2)},${h.toFixed(2
   return g;
 });
 
-const lathe = (pts, seg = 20) => {
+export const lathe = (pts, seg = 20) => {
   const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
   g.rotateX(Math.PI / 2);
   return g;
@@ -54,7 +54,7 @@ const knobGeo = (d, h, skirt) => cached(`k${d},${h},${skirt}`, () => {
     : [[r, 0], [r * 0.93, h - 0.8], [r * 0.85, h], [0, h]]);
 });
 /** round body with grip flutes: rings of [radius, height, fluted?] */
-const fluteGeo = (id, rings, n = 14) => cached(`f${id}`, () => {
+export const fluteGeo = (id, rings, n = 14) => cached(`f${id}`, () => {
   const S = n * 3, pos = [], at = (k, i) => { const [r, z, f] = rings[k], a = (i / S) * Math.PI * 2, q = f && i % 3 === 0 ? r * 0.9 : r; return [Math.cos(a) * q, Math.sin(a) * q, z]; };
   for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < S; i++) pos.push(...at(k, i), ...at(k, i + 1), ...at(k + 1, i + 1), ...at(k, i), ...at(k + 1, i + 1), ...at(k + 1, i));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
@@ -76,6 +76,17 @@ const tipGeo = (d, h, t) => cached(`t${d},${h},${t}`, () => { const s = new THRE
 const halfGeo = (r) => cached(`v${r}`, () => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0.12, Math.PI - 0.12, false); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false }); });
 /** button with half-round ends */
 const pillGeo = (w, h, t) => cached(`i${w},${h},${t}`, () => { const s = new THREE.Shape(), a = w / 2 - h / 2, q = h / 2; s.absarc(a, 0, q, -Math.PI / 2, Math.PI / 2, false); s.absarc(-a, 0, q, Math.PI / 2, Math.PI * 1.5, false); return new THREE.ExtrudeGeometry(s, { depth: t - 0.5, bevelThickness: 0.5, bevelSize: 0.5, bevelOffset: -0.5, bevelSegments: 2, curveSegments: 10 }); });
+/** flat slab with round corners (radius r) and a soft top edge */
+export const slabGeo = (w, h, t, r, b = 0.5) => cached(`o${w.toFixed(2)},${h.toFixed(2)},${t},${r},${b}`, () => {
+  const s = new THREE.Shape(), x = w / 2, y = h / 2; r = Math.min(r, x, y) - 0.001; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2, false); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  return new THREE.ExtrudeGeometry(s, { depth: t - b, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2, curveSegments: 5 });
+});
+/** block that narrows from w x h at the bottom to w1 x h1 at the top */
+export const taperGeo = (w, h, w1, h1, t) => cached(`u${w},${h},${w1},${h1},${t}`, () => {
+  const Q = (a, b, z) => [[-a / 2, -b / 2, z], [a / 2, -b / 2, z], [a / 2, b / 2, z], [-a / 2, b / 2, z]], A = Q(w, h, 0), B = Q(w1, h1, t), pos = [], q = (p, r, s, u) => pos.push(...p, ...r, ...s, ...p, ...s, ...u);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; q(A[i], A[j], B[j], B[i]); } q(...B);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+});
 export const discGeo = (r, h) => cached(`d${r},${h}`, () => lathe([[r, 0], [r, h], [0, h]], 18));
 export const ringGeo = (r, ri, h) => cached(`r${r},${ri},${h}`, () => lathe([[r, 0], [r, h], [ri, h], [ri, 0.05]], 14));
 
@@ -135,6 +146,7 @@ Object.assign(KNOBS, { // replicas: fluted with a brushed cap, selector with a b
   vol: { d: 7.3, h: 11, c: '#8d8b80', top: '#a5a397', ticks: 0, shape: 'clear' }, volb: { d: 7.3, h: 11, c: '#17181a', ticks: 0, shape: 'pin' }, cut: { d: 12.4, h: 16, c: '#1b1c1f', ticks: 0, shape: 'cut' }, tall: { d: 17.5, h: 16.5, c: '#17181a', ticks: 0, shape: 'pin', line: 0, mark: 1 }, // Korg volca
   gem: { d: 12.6, h: 14, c: '#141517', ticks: 0, shape: 'gem' }, // Arturia Freaks: eight facets
   tap: { d: 13.6, h: 15, c: '#1b1b1d', ticks: 0, shape: 'tap' }, // Behringer desktops: smooth, slightly tapered
+  xen: { d: 10.5, h: 13.5, c: '#7f8a93', top: '#eceeee', ticks: 0, shape: 'xen' }, // mixers: grey, nine flutes and a coloured top
   lobe: { d: 14, h: 15, c: '#121315', ticks: 0, shape: 'lobe' }, disc: { d: 16.5, h: 15, c: '#1d1e20', cap: '#efc94c', ticks: 0, shape: 'disc' },
 });
 const knobStyle = (s) => {
@@ -281,6 +293,9 @@ export class Panel {
     } else if (s.shape === 'tap') { // smooth cylinder, one white line over the edge and all the way down
       const w = r < 5 ? 0.8 : 1.15, k = r * 0.1; this.solid.add(cached(`a${r},${h}`, () => lathe([[r, 0], [r - k * 0.94, h - 0.8], [r - k - 0.55, h], [0, h]], 32)), m, C);
       if (s.line === 0) return; this.solid.add(cham(w, r * 0.46, 0.3, 0.05), up(0, r * 0.66, h - 0.08), W); this.solid.add(cham(w, 0.7, h - 0.5, 0.08), up(0, r - 0.17, 0.3).multiply(new THREE.Matrix4().makeRotationX(Math.atan(k / h))), W);
+    } else if (s.shape === 'xen') {
+      this.solid.add(fluteGeo(`x${s.d},${h}`, [[r, 0], [r * 0.97, h * 0.1, 1], [r * 0.84, h * 0.92, 1], [r * 0.76, h]], 9), m, C); this.solid.add(discGeo(r * 0.77, 0.35), up(0, 0, h - 0.1), rgb(s.top));
+      const L = rgb(s.line || '#dfe3e5'); this.solid.add(cham(r < 6 ? 0.9 : 1.2, r * 0.74, 0.3, 0.05), up(0, r * 0.4, h + 0.2), L); this.solid.add(cham(r < 6 ? 0.9 : 1.2, 0.8, h * 0.8, 0.1), up(0, r * 0.86, h * 0.1), L);
     } else if (s.shape === 'bar') { // round skirt, slim grip, line over the top and down the front
       this.solid.add(fluteGeo(`k${s.d}`, [[r * 0.86, 0], [r * 0.84, h * 0.3], [r * 0.6, h * 0.36], [r * 0.54, h * 0.94], [r * 0.48, h], [0, h]], 10), m, C);
       this.solid.add(cham(r * 0.62, r * 1.62, h, 0.7), m, C); this.solid.add(cham(0.85, r * 0.8, 0.25, 0.05), up(0, r * 0.4, h - 0.02), W); side(r * 0.8, h * 0.05, h * 0.92, 0.85);
@@ -556,8 +571,8 @@ export function buildDevice({ size: [w, d, hf, hr], opt = {}, draw }, ppmMax = 6
   if (typeof opt.name === 'function') face(new THREE.Matrix4().makeTranslation(-60, (hf + foot) / 2 + 8, F + 0.3), 120, 16, null, opt.name);
   else if (opt.name) { const [t, c, sz] = opt.name; face(new THREE.Matrix4().makeTranslation(-60, (hf + foot) / 2 + 8, F + 0.3), 120, 16, null, (q) => q.txt(t, 50, 50, sz, { c, st: 'expanded', w: 600 })); }
   if (lamps.list.length) { const o = new Lights(lamps.geometry(), live ? liveMat : restMat); o.userData.noPick = true; inner.add(o); }
-  if (live && screens.length) onTempo(() => { for (const f of screens) f(); pm.map.needsUpdate = pm.emissiveMap.needsUpdate = true; });
+  const off = live && screens.length && onTempo(() => { for (const f of screens) f(); pm.map.needsUpdate = pm.emissiveMap.needsUpdate = true; });
   const g = new THREE.Group(); g.add(inner); g.userData.jacks = jacks;
-  g.userData.dispose = () => { inner.children.forEach((c) => c.geometry.dispose()); pm.map.dispose(); pm.emissiveMap.dispose(); pm.dispose(); extra.forEach((x) => { x.map.dispose(); x.dispose(); }); };
+  g.userData.dispose = () => { off && off(); inner.children.forEach((c) => c.geometry.dispose()); pm.map.dispose(); pm.emissiveMap.dispose(); pm.dispose(); extra.forEach((x) => { x.map.dispose(); x.dispose(); }); };
   return g;
 }

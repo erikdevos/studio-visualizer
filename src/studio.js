@@ -19,7 +19,7 @@ const rd = (v) => Math.round(v * 1e4) / 1e4;
 const SNAP = 0.005, GAP = 0.003; // steps while dragging; room between devices that are pushed together
 /** a part of a surface with little headroom, as an outline */
 const lowQuad = (l) => l.q || [[l[0], l[2]], [l[1], l[2]], [l[1], l[3]], [l[0], l[3]]];
-const freeTree = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [o.material || []].flat()) m.map?.isCanvasTexture || m.dispose(); if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } });
+export const freeTree = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [o.material || []].flat()) m.map?.isCanvasTexture || m.dispose(); if (o.isLight) { o.shadow?.map?.dispose(); o.dispose?.(); } });
 
 /** the row a device is in, in an upright rack */
 const rowZ = (k) => Math.round(k.z * 200) / 200;
@@ -133,7 +133,7 @@ export class Studio {
   }
   setDeskMode(on) { if (this.deskMode === on) return; this.deskMode = on; this.showDesk(); }
   /** a new desk with the looks of the one being worked on */
-  copyDesk() { const c = structuredClone(this.desk.plan); c.plug = 0; if (c.layout === 'corner') Object.assign(c, { layout: 'wide', w: LAYOUTS.wide.w, d: Math.max(c.d, LAYOUTS.wide.min[1]) }); return c; }
+  copyDesk() { const c = structuredClone(this.desk.plan); c.plug = c.sockets = 0; if (c.layout === 'corner') Object.assign(c, { layout: 'wide', w: LAYOUTS.wide.w, d: Math.max(c.d, LAYOUTS.wide.min[1]) }); return c; }
   addDesk() {
     const S = this.state, P = this.plans; if (P.length >= plan.MAX_DESKS) return false; const c = this.copyDesk(); if (P.length === 1) S.shape = 'side';
     if (S.shape !== 'side') { const e = plan.extent(P); S.shape = 'free'; Object.assign(c, { x: rd(e.x1 + 0.3 + c.w / 200), z: rd(P[0].z - P[0].d / 200 + c.d / 200), r: 0 }); }
@@ -288,7 +288,7 @@ export class Studio {
     return { types, loose: this.state.items.filter((k) => !k.p && REG.get(k.t).cat === 'device' && types.has(k.t)) };
   }
   /** a new device straight into a stand, which stays selected */
-  addInto(type, i) { const S = this.item(i), k = this.newItem(type); this.state.items.push(k); if (!S || !this.toShelf(k, S)) { this.state.items.pop(); return false; } this.make(k); this.place(k); this.shadows(); this.showFrame(); this.commit(); return true; }
+  addInto(type, i, o) { const S = this.item(i), k = this.newItem(type, o); this.state.items.push(k); if (!S || !this.toShelf(k, S)) { this.state.items.pop(); return false; } this.make(k); this.place(k); this.shadows(); this.showFrame(); this.commit(); return true; }
   /** keep gear on its shelf, else on another shelf of the same stand, else on the desk next to it */
   rehome(k, base) {
     if (this.surface(k.p, k.s) && this.canSit(k, this.surface(k.p, k.s)) && this.settle(k)) return;
@@ -430,13 +430,13 @@ export class Studio {
   newItem(type, o) { const i = Math.max(0, ...this.state.items.map((x) => x.i)) + 1; const it = { i, t: type, p: 0, s: REG.get(type).on.includes('desk') ? this.at * PER : -1, x: 0, z: 0, r: 0, o: { ...REG.get(type).opt, ...o } }; return it; }
   /** add at the first free spot; speakers come as a pair */
   /** on the desk being worked on, else on another one with room */
-  add(type) { const at = this.at; for (const n of [at, ...this.desks.map((_, m) => m).filter((m) => m !== at)]) { this.at = n; if (this.addTo(type)) { if (n !== at) { this.at = at; this.setAt(n); } return true; } } this.at = at; return false; }
-  addTo(type) {
-    const reg = REG.get(type), put = (x, z, r) => { const it = this.newItem(type), s = this.surface(it.p, it.s); it.r = r; const p = this.free(it, s, x, z, r); if (!p) return null; it.x = rd(p[0]); it.z = rd(p[1]); this.state.items.push(it); this.make(it); this.place(it); return it; };
+  add(type, o) { const at = this.at; for (const n of [at, ...this.desks.map((_, m) => m).filter((m) => m !== at)]) { this.at = n; if (this.addTo(type, o)) { if (n !== at) { this.at = at; this.setAt(n); } return true; } } this.at = at; return false; }
+  addTo(type, o) {
+    const reg = REG.get(type), put = (x, z, r) => { const it = this.newItem(type, o), s = this.surface(it.p, it.s); it.r = r; const p = this.free(it, s, x, z, r); if (!p) return null; it.x = rd(p[0]); it.z = rd(p[1]); this.state.items.push(it); this.make(it); this.place(it); return it; };
     const D = this.desk; let it;
-    for (const rack of this.state.items.filter((x) => madeFor(x, type))) { const k = this.newItem(type); this.state.items.push(k); if (this.toShelf(k, rack)) { this.make(k); this.place(k); it = k; break; } this.state.items.pop(); }
+    for (const rack of this.state.items.filter((x) => madeFor(x, type))) { const k = this.newItem(type, o); this.state.items.push(k); if (this.toShelf(k, rack)) { this.make(k); this.place(k); it = k; break; } this.state.items.pop(); }
     const near = this.item(this.sel), rack = near && [near, this.item(near.p)].find((x) => x && REG.get(x.t).upright);
-    if (!it && rack && reg.cat === 'device') { const k = this.newItem(type); this.state.items.push(k); if (this.toShelf(k, rack)) { this.make(k); this.place(k); it = k; } else this.state.items.pop(); } // an upright rack that is selected gets the gear
+    if (!it && rack && reg.cat === 'device') { const k = this.newItem(type, o); this.state.items.push(k); if (this.toShelf(k, rack)) { this.make(k); this.place(k); it = k; } else this.state.items.pop(); } // an upright rack that is selected gets the gear
     if (it) { /* went straight into a rack */ }
     else if (reg.pair) { const x = D.W / 2 - reg.size({})[0] / 2000 - 0.02; const a = put(-x, D.zBack + 0.15, 0.26); it = put(x, D.zBack + 0.15, -0.26); it = it || a; }
     else if (reg.cat === 'rug') it = put(...plan.toRoom(D.plan, 0, 0.35), D.plan.r);
@@ -444,7 +444,7 @@ export class Studio {
     else {
       const z = reg.cat === 'device' ? 0.02 : D.zBack + 0.18; let x = 0;
       if (reg.cat === 'stand') { // stands line up along the back before one goes in front of another
-        const t = this.newItem(type), sf = D.surf[0], [w, d] = this.dims(t);
+        const t = this.newItem(type, o), sf = D.surf[0], [w, d] = this.dims(t);
         for (let q = 0, hit = false; q < D.W / 2 && !hit; q += 0.01) for (const X of [q, -q]) { const p = this.clamp(sf, X, z, 0, w, d); if (Math.abs(p[0] - X) < 0.001 && !this.collides(t, sf, p[0], p[1], 0)) { x = X; hit = true; break; } }
       }
       it = put(x, z, 0);

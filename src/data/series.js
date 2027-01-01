@@ -9,7 +9,7 @@ const IDS = {
 };
 const BY_ID = new Map(Object.entries(IDS).flatMap(([s, l]) => l.split(' ').map((id) => [`behringer-${id}`, s])));
 const FAMILY = {
-  'Behringer|Mini': 'Behringer Mini', 'Behringer|Behringer compact pedal': 'Behringer pedals', 'Zoom|Zoom MultiStomp pedal': 'Zoom MultiStomp',
+  'Behringer|Mini': 'Behringer Mini', 'Behringer|Behringer compact pedal': 'Behringer pedals', 'Zoom|Zoom MultiStomp pedal': 'Zoom MultiStomp', 'Behringer|XENYX': 'Behringer XENYX mixers',
   'Korg|Volca': 'Korg Volca', 'Korg|logue': 'Korg logue', 'Korg|Nu:Tekt': 'Korg Nu:Tekt', 'Korg|MS': 'Korg MS', 'Korg|Monotron': 'Korg Monotron', 'Korg|Monotribe': 'Korg Monotron', 'Korg|Kaoss': 'Korg Kaoss', 'Korg|SQ': 'Korg SQ sequencers',
   'Korg|opsix': 'Korg digital synths', 'Korg|wavestate': 'Korg digital synths', 'Korg|modwave': 'Korg digital synths',
   'Roland|Boutique': 'Roland Boutique', 'Roland|AIRA Compact': 'Roland AIRA Compact', 'Moog|Semi-modular': 'Moog semi-modular', 'Arturia|Step': 'Arturia Step controllers', 'Arturia|Brute': 'Arturia Brute', 'Arturia|Freak': 'Arturia Freak', 'Novation|Circuit': 'Novation Circuit', 'Teenage Engineering|Pocket Operator': 'Pocket Operators',

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { REG } from '../registry.js';
 import { PEDAL_PORTS } from '../models/pedals.js';
+import { MIX_PORTS } from '../models/mixers.js';
 import { PER, rectsOf, toDesk } from './plan.js';
 import { badge, floorWays, locate, plugDown, plugIn } from './outlets.js';
 
@@ -42,13 +43,13 @@ export function powerType(it) {
   if (r.cat === 'speaker') return 'iec'; if (r.cat === 'lamp') return 'lamp';
   return it.t === 'laptop' || it.t === 'screen-27' ? 'wall' : null;
 }
-const isMixer = (it) => info(it).category === 'mixer';
+export const isMixer = (it) => info(it).category === 'mixer';
 const isPedal = (it) => info(it).category === 'pedal';
 /** does a hand-drawn audio cable feed something into a pedal? Returns [from, pedal]; between two pedals the order of drawing counts */
 const feeds = (a, b) => (isPedal(b) ? [a, b] : isPedal(a) && REG.get(b.t).cat === 'device' && !isMixer(b) ? [b, a] : null);
-const audioOut = (it) => (REG.get(it.t).cat === 'device' ? !isMixer(it) && info(it).audio !== 'None' : false);
-const midiIn = (it) => REG.get(it.t).cat === 'device' && /\bIn\b/.test(info(it).midi || '');
-const isHub = (it) => info(it).category === 'sequencer' && /\bOut/.test(info(it).midi || '');
+export const audioOut = (it) => (REG.get(it.t).cat === 'device' ? !isMixer(it) && info(it).audio !== 'None' : false);
+export const midiIn = (it) => REG.get(it.t).cat === 'device' && /\bIn\b/.test(info(it).midi || '');
+export const isHub = (it) => info(it).category === 'sequencer' && /\bOut/.test(info(it).midi || '');
 /** things a cable can be drawn to by hand */
 export const canLink = (it) => { const r = REG.get(it.t); return r.cat === 'device' || r.cat === 'speaker' || it.t === 'laptop' || it.t === 'headphones'; };
 
@@ -356,7 +357,9 @@ export class Cables {
         at = V(sd * mm(S.half), mm(h), sd ? mm(s) - d / 2 : -d / 2); if (sd) { dir = V(sd, 0, 0); bend = sd; } else if (kind === 'midi') at.x = 0.0145;
       } else if (sf.rack) { at = V(x, 0.002, -d / 2 + 0.03); dir = V(0, -1, 0); }
       else if (it.t.startsWith('korg-volca-') && n < 3) top(...{ power: [15.1, 11.5], midi: it.t === 'korg-volca-fm2' ? [65.1 + i * 6.4, 10.8] : [68.2 + i * 7, 14.7], audio: [89.8 - i * 6.2, 11] }[kind]);
-      else if (isMixer(it) && kind === 'audio') { const out = l.a === it.i, same = e.filter((x) => (x[1].startsWith(`audio:${it.i}:`)) === out), q = same.findIndex((x) => x[1] === l.key); out ? top(REG.get(st.item(l.b).t).cat === 'speaker' ? [72, 79, 93][q % 3] : 86, 8.5) : top(7 + (q % 6) * 10, q % 12 < 6 && same.length > 6 ? 12 : 6); }
+      else if (isMixer(it) && kind === 'audio') { const out = l.a === it.i, same = e.filter((x) => (x[1].startsWith(`audio:${it.i}:`)) === out), q = same.findIndex((x) => x[1] === l.key); const S = MIX_PORTS[it.t], to = (x) => { const o = st.item(x), c = REG.get(o.t).cat; return c === 'speaker' || isMixer(o) ? 'main' : o.t === 'headphones' ? 'phones' : isPedal(o) ? 'send' : 'main'; };
+        const row = out ? to(l.b) : 'ins', k = out ? same.filter((x) => to(x[1].split(':')[2] | 0) === row).findIndex((x) => x[1] === l.key) : q, [px, py, pz, rear] = S[row][Math.max(0, k) % S[row].length]; at = V(mm(px), mm(py), mm(pz)); dir = rear ? V(0, 0, -1) : V(0, 0.98, 0.2); }
+      else if (isMixer(it) && kind === 'power') at = V(MIX_PORTS[it.t].power * w, 0.022, -d / 2);
       else if (DESK[it.t] && (kind !== 'power') && n < 3) { const [m, a] = DESK[it.t]; top(...(kind === 'midi' ? [m[0] + i * 6.6, m[1]] : [a[0] - i * 4.4, a[1]])); }
       else if (DESK[it.t] && kind === 'power') at = V(-0.42 * w, 0.017, -d / 2);
       else if (it.t === 'behringer-model-d' && kind === 'midi' && n < 3) top(9.6 + i * 5.8, 13.4); // its MIDI sockets sit on the panel

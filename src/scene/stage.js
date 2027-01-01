@@ -18,7 +18,9 @@ export const QUALITY = { fast: ['Fast', 1, 1.25, 0.5, 10, 0.7], normal: ['Normal
 export const FLOORS = { oak: ['#b08a5e', '#7b5735'], grey: ['#a19c94', '#6d6862'], dark: ['#4a3a30', '#221a16'] };
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const SPOTS = 24, softMat = () => new THREE.ShaderMaterial({
+const SPOTS = 24;
+/** soft shadows on the ground under boxes: n of them, box = middle and half the size, fx = turn, blur and strength */
+export const softMat = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: { n: { value: 0 }, k: { value: 0.5 }, box: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4()) }, fx: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) } },
   vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `uniform int n; uniform float k; uniform vec4 box[${SPOTS}]; uniform vec3 fx[${SPOTS}]; varying vec2 p;
@@ -167,6 +169,7 @@ export class Stage {
   fly(pos, tgt) { this.controls.halt(); const a = this.camera.position.clone(), b = this.controls.target.clone(), A = new THREE.Vector3(...pos), B = new THREE.Vector3(...tgt); if (!this.started || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.camera.position.copy(A); this.controls.target.copy(B); this.started = 1; this.controls.dirty = true; this.controls.update(); this.touch(); return; } this.flight = { a, b, A, B, t: performance.now() }; }
   start(onFrame) {
     this.renderer.setAnimationLoop((now) => {
+      if (this.asleep) return; // the device viewer is in front of it
       if (this.flight) { const f = this.flight, k = Math.min(1, (now - f.t) / 700), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; this.camera.position.lerpVectors(f.a, f.A, e); this.controls.target.lerpVectors(f.b, f.B, e); this.controls.dirty = true; if (k === 1) this.flight = null; }
       this.controls.flying = !!this.flight; this.walker ? this.walker.step(now) : this.controls.update(now); const running = onFrame?.(now);
       this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.look(); if (this.photo?.step(now)) return; if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }

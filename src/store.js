@@ -1,5 +1,5 @@
 // State shape, validation, undo history, local saving and share links.
-import { REG } from './registry.js';
+import { REG, RENAMED } from './registry.js';
 import { LAYOUTS, TOPS, LEGS } from './scene/desk.js';
 import { FLOORS } from './scene/stage.js';
 import { BPM } from './scene/clock.js';
@@ -12,7 +12,7 @@ import { SKIES } from './scene/cosmos.js';
 import { MAX_OUTLETS, OUTLET_ON, OUTLET_Y } from './scene/outlets.js';
 
 const KEY = 'studio-planner.current', SAVED = 'studio-planner.saved';
-export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', plug: 0, strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
+export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', plug: 0, sockets: 0, strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
 export const defaultRoom = () => ({ light: 0.55, size: 'fit', sky: 'nebula', w: 0, d: 0, x: 0, h: 330, ceil: true, spot: 'wall', outlets: [], walls: defaultWalls(), floor: 'oak', box: defaultBox() });
 export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true, contact: true }, items: [] });
 
@@ -29,7 +29,7 @@ const outletsOf = (L) => { const ids = new Set(); return (Array.isArray(L) ? L :
 /** one desk, with every value checked */
 function cleanDesk(D) {
   const d = defaultDesk(); if (!D || typeof D !== 'object') D = {};
-  d.x = num(D.x, -6, 6, 0); d.z = num(D.z, -6, 6, 0); d.r = num(D.r, -7, 7, 0); d.plug = num(D.plug, 0, 999, 0) | 0;
+  d.x = num(D.x, -6, 6, 0); d.z = num(D.z, -6, 6, 0); d.r = num(D.r, -7, 7, 0); d.plug = num(D.plug, 0, 999, 0) | 0; d.sockets = num(D.sockets, 0, 99, 0) | 0; // 0 = not filled in
   d.layout = one(D.layout, LAYOUTS, d.layout); const L = LAYOUTS[d.layout];
   d.w = num(D.w, L.min[0], L.max[0], L.w); d.d = num(D.d, L.min[1], L.max[1], L.d); d.h = num(D.h, 60, 120, d.h); d.shelf = num(D.shelf, 10, 40, d.shelf); d.side = D.side === 'l' ? 'l' : 'r';
   d.mat = one(D.mat, TOPS, d.mat); d.legs = one(D.legs, LEGS, d.legs); d.color = hexc(D.color, d.color); d.legColor = hexc(D.legColor, d.legColor); d.strip = !!D.strip; d.stripColor = hexc(D.stripColor, d.stripColor); d.stripPower = num(D.stripPower, 0, 1, d.stripPower);
@@ -46,17 +46,18 @@ export function sanitize(raw) {
   for (const k in s.view) s.view[k] = raw?.view?.[k] !== false;
   const ids = new Set();
   for (const it of (Array.isArray(raw?.items) ? raw.items : []).slice(0, 200)) {
-    const reg = REG.get(it?.t), i = it?.i | 0; if (!reg || i < 1 || ids.has(i)) continue;
+    const t = RENAMED[it?.t] || it?.t, reg = REG.get(t), i = it?.i | 0; if (!reg || i < 1 || ids.has(i)) continue;
     const o = {};
     for (const [k, dv] of Object.entries(reg.opt)) {
       const v = it.o?.[k];
-      if (reg.choices?.[k]) o[k] = reg.choices[k].includes(v) ? v : dv;
+      if (reg.counts?.[k]) o[k] = Math.round(num(v, ...reg.counts[k], dv));
+      else if (reg.choices?.[k]) o[k] = reg.choices[k].includes(v) ? v : dv;
       else if (typeof dv === 'number') o[k] = k === 'power' ? num(v, 0, 1, dv) : num(v, ...(reg.ranges?.[k] || [dv, dv]), dv);
       else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
       else if (k === 'variant') o[k] = one(v, reg.variants, dv);
       else o[k] = v === 'oak' || v === 'walnut' ? v : hexc(v, dv);
     }
-    ids.add(i); s.items.push({ i, t: it.t, p: it.p | 0, s: it.s | 0, x: num(it.x, -16, 16, 0), z: num(it.z, -16, 16, 0), r: num(it.r, -7, 7, 0), o });
+    ids.add(i); s.items.push({ i, t, p: it.p | 0, s: it.s | 0, x: num(it.x, -16, 16, 0), z: num(it.z, -16, 16, 0), r: num(it.r, -7, 7, 0), o });
   }
   const base = new Map(s.items.map((x) => [x.i, x]));
   for (const it of s.items) { const p = it.p && base.get(it.p); if (it.p && (!p || p.p || p === it)) { it.p = 0; it.s = 0; } }

@@ -7,7 +7,7 @@ const INK = '#dfe1dc', CASE = '#24272c', PLATE = '#141517', GAP = '#070708', RUB
 const ORANGE = '#ff8a3c', RED = '#ff4b3e', GREEN = '#3fe07a', K = { d: 6.3, h: 9.4, c: '#1b1c1e', ink: '#4b4e52', ticks: 0, shape: 'pin' };
 
 /** the Roland mark and name; x, y: top left corner in mm, h: height of the mark in mm */
-const roland = (g, x, y, h, ink) => {
+export const roland = (g, x, y, h, ink) => {
   g.save(); g.translate(x, y); g.scale(h / 28, h / 28); g.strokeStyle = g.fillStyle = ink; g.lineWidth = 2.1; g.lineJoin = 'miter';
   const P = (d) => g.stroke(new Path2D(d));
   P('M1 28V1H45Q51 1 51 7.5T45 14H27'); P('M6 28V6H43Q46 6 46 7.7T43 9.6H20Q11 9.6 11 18.6T20 27H52'); P('M52 22.4H21Q15.8 22.4 15.8 18.4T21 14.2H27'); P('M27 18.3H52');
