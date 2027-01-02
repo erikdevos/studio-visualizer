@@ -23,7 +23,7 @@ for (const f of Object.values(FLOORS)) f.sw = { planks: wood(f.c), herring: `${w
 export const shade = (id) => { const [a, b] = (FLOORS[id] || FLOORS.oak).c.map((c) => new THREE.Color(c)); return a.lerp(b, id === 'checker' ? 0.5 : 0.4); };
 
 const COMMON = /* glsl */`
-uniform vec2 tile; uniform vec3 A, B; uniform float gloss; varying vec2 v;
+uniform vec2 tile; uniform vec3 A, B; uniform float gloss, contrast; varying vec2 v;
 float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float noise(vec2 x, float s) { vec2 i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return mix(mix(hash(vec3(i, s)), hash(vec3(i + vec2(1, 0), s)), f.x), mix(hash(vec3(i + vec2(0, 1), s)), hash(vec3(i + 1., s)), f.x), f.y); }
 /* the same, but it repeats after n cells */
@@ -70,22 +70,31 @@ Spot at(vec2 p) {
   vec2 g = p / .4, c = mod(floor(g), 4.), f = fract(g); float odd = mod(c.x + c.y, 2.), id = hash(vec3(c, 2.)); vec2 e2 = min(f, 1. - f) * .4; float cut = gap(min(e2.x, e2.y), .0024), w = noise(f * 3. + id * 40., 3.) * 2. + noise(f * 7. + id * 20., 4.), turn = id * 6.28, along = f.x * cos(turn) + f.y * sin(turn), show = smoothstep(.3, .75, noise(f * 4. + id * 70., 8.)), vein = pow(1. - abs(sin((along + w * .2 + noise(f * 22. + id * 30., 9.) * .035 + id * 5.) * 5.)), 9.) * show * .8 + pow(1. - abs(sin((along * .6 - f.y * .5 + w * .28 + id * 9.) * 9.)), 16.) * (1. - show) * .5;
   s.c = odd > .5 ? B * (1. + .25 * noise(f * 9. + id * 9., 6.)) + vein * .2 : A * (.95 + .08 * noise(f * 5. + id * 9., 6.)) - vein * vec3(.16, .15, .13); s.c = mix(vec3(.38, .37, .35), s.c, cut);
   s.rough = gloss * (.85 + .3 * id) + .4 * (1. - cut); s.high = cut * .0012 + ((id - .5) * (f.x - .5) + (fract(id * 9.) - .5) * (f.y - .5)) * .0016; return s;
+#elif KIND == 6
+  float r = p.y / .12, row = floor(r), id = hash(vec3(row, 7., 3.)), shift = hash(vec3(row, 9., 2.)) * 2.4, x = mod(p.x + shift, 2.4); // a desk top: long staves glued side by side, hardly a seam
+  vec2 q = vec2(x, fract(r) * .12); float ends = .5 - abs(x / 2.4 - .5), e = min(q.y, .12 - q.y), glue = smoothstep(.0001, .0009, e), fade = smoothstep(0., .06, ends); vec2 a = timber(q, vec2(2.4, .12), id), b = timber(q + vec2(2.4, 0.), vec2(2.4, .12), id), t = mix(mix(a, b, .5), x < 1.2 ? b : a, fade); // both ends run into each other
+  float line = noise(vec2(q.x * 7. + id * 77., q.y * 760.), 8.), pore = smoothstep(.68, .92, noise(vec2(q.x * 13. + id * 33., q.y * 560.), 9.)) * fade; t += vec2((line - .5) * .3 * fade + pore * .3, - pore * .9 - line * .3); // fine lines and open pores
+  s.c = tone((t.x - .24) * contrast + .3) * mix(.84, 1., glue); s.way = 0.; s.rough = gloss * (.82 + .5 * t.x) + .12 * (1. - glue); s.high = t.y * .00009 + (fract(id * 17.) - .5) * .00035 * (q.y / .12 - .5) - (1. - glue) * .00006; return s;
 #else
   vec2 g = p / .3, c = mod(floor(g), 8.), f = fract(g); float id = hash(vec3(c, 2.)), edge = (noise(g * 9., 3.) - .5) * .003; vec2 e2 = min(f, 1. - f) * .3; float round_ = length(max(.014 - e2, 0.)), e = min(min(e2.x, e2.y), .014 - round_) + edge, cut = smoothstep(.0035, .0065, e);
   float a = cloud(u, 16., 5.), b = cloud(u, 7., 15.); s.c = mix(vec3(.78, .71, .61) * (.9 + .2 * a), tone(.35 + (id - .5) * .7 + (a - .5) * .9 + (b - .5) * .6), cut); s.rough = mix(.95, gloss * (.85 + .4 * a), cut);
   s.high = smoothstep(.003, .016, e) * .0026 + a * .0007 + ((id - .5) * (f.x - .5) + (fract(id * 9.) - .5) * (f.y - .5)) * .0016; return s;
 #endif
 }`;
-const KINDS = ['planks', 'herring', 'concrete', 'terrazzo', 'checker', 'terra'], made = new Map(), SIZE = 2048;
+const KINDS = ['planks', 'herring', 'concrete', 'terrazzo', 'checker', 'terra', 'board'], made = new Map(), SIZE = 2048;
 /** the two pictures of a floor: its colour with how rough it is, and which way it faces with how the grain runs */
-export function floorMaps(r, id) {
-  if (made.has(id)) return made.get(id); const f = FLOORS[id], raw = (c) => { const q = new THREE.Color(c).convertLinearToSRGB(); return new THREE.Vector3(q.r, q.g, q.b); }, was = r.getRenderTarget();
+export const floorMaps = (r, id) => bake(r, id, FLOORS[id]);
+/** the same for a desk top, from its light and dark colour; 2.4 m long and 1.2 m deep before it repeats */
+let card = null; export const useCard = (r) => { card = r; };
+export const boardMaps = ([a, b, contrast]) => bake(card, `board${a}${b}`, { kind: 'board', c: [a, b], tile: [2.4, 1.2], rough: 0.36, contrast, size: [4096, 2048] });
+function bake(r, id, f) {
+  if (made.has(id)) return made.get(id); const [SX, SY] = f.size || [SIZE, SIZE], raw = (c) => { const q = new THREE.Color(c).convertLinearToSRGB(); return new THREE.Vector3(q.r, q.g, q.b); }, was = r.getRenderTarget();
   const draw = (main) => {
-    const t = new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 16 });
-    const q = new FullScreenQuad(new THREE.ShaderMaterial({ defines: { KIND: KINDS.indexOf(f.kind) }, uniforms: { tile: { value: new THREE.Vector2(...f.tile) }, A: { value: raw(f.c[0]) }, B: { value: raw(f.c[1]) }, gloss: { value: f.rough } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `${COMMON} void main() { vec2 p = v * tile; ${main} }`, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
+    const t = new THREE.WebGLRenderTarget(SX, SY, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 16 });
+    const q = new FullScreenQuad(new THREE.ShaderMaterial({ defines: { KIND: KINDS.indexOf(f.kind) }, uniforms: { tile: { value: new THREE.Vector2(...f.tile) }, A: { value: raw(f.c[0]) }, B: { value: raw(f.c[1]) }, gloss: { value: f.rough }, contrast: { value: f.contrast || 1 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `${COMMON} void main() { vec2 p = v * tile; ${main} }`, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
     r.setRenderTarget(t); q.render(r); q.material.dispose(); q.dispose(); t.texture.repeat.set(1 / f.tile[0], 1 / f.tile[1]); return t.texture;
   };
-  const o = { map: draw('Spot s = at(p); gl_FragColor = vec4(pow(max(s.c, 0.), vec3(2.2)), clamp(s.rough, .08, 1.));'), normalMap: draw(`vec2 e = tile / ${SIZE}.; float way = at(p).way; vec2 g = vec2(at(p + vec2(e.x, 0.)).high - at(p - vec2(e.x, 0.)).high, at(p + vec2(0., e.y)).high - at(p - vec2(0., e.y)).high) / (2. * e); gl_FragColor = vec4(normalize(vec3(-g, 1.)) * .5 + .5, way);`) };
+  const o = { map: draw('Spot s = at(p); gl_FragColor = vec4(pow(max(s.c, 0.), vec3(2.2)), clamp(s.rough, .08, 1.));'), normalMap: draw(`vec2 e = tile / vec2(${SX}., ${SY}.); float way = at(p).way; vec2 g = vec2(at(p + vec2(e.x, 0.)).high - at(p - vec2(e.x, 0.)).high, at(p + vec2(0., e.y)).high - at(p - vec2(0., e.y)).high) / (2. * e); gl_FragColor = vec4(normalize(vec3(-g, 1.)) * .5 + .5, way);`) };
   r.setRenderTarget(was); made.set(id, o); return o;
 }
 

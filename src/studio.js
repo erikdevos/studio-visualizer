@@ -41,7 +41,7 @@ export class Studio {
     this.stage = stage; this.objs = new Map(); this.sel = 0; this.many = []; /* two or more selected together, see team.js */ this.team = new Team(this); this.on = {};
     this.ray = new THREE.Raycaster(); this.drag = null;
     this.desks = []; this.at = 0; /* the desk being worked on */ this.deskRoot = new THREE.Group(); stage.scene.add(this.deskRoot); this.ring = new THREE.Group(); this.deskMode = false; this.haul = null;
-    this.floor = { anchor: new THREE.Group(), rects: [[-3.2, 3.2, -1, 2.4]], id: -1 }; stage.scene.add(this.floor.anchor); stage.footing = () => (this.desk ? this.footing() : []);
+    this.floor = { anchor: new THREE.Group(), rects: [[-3.2, 3.2, -1, 2.4]], id: -1 }; stage.scene.add(this.floor.anchor); stage.sharpAt = () => { const o = this.objs.get(this.sel); return o ? o.group.getWorldPosition(new THREE.Vector3()) : null; }; stage.blocks = () => (this.desk ? this.blocks() : []); stage.footing = () => (this.desk ? this.footing() : []);
     this.sides = Object.keys(SIDES).map((k, n) => ({ id: -2 - n, wall: k, anchor: stage.walls.w[k].face, rects: [[-1, 1, -2.4, 0]], low: [], off: true }));
     const fm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.95, toneMapped: false });
     this.okMat = fm(TINT.one); this.rackMat = fm(TINT.rack); this.badMat = fm(TINT.bad);
@@ -57,12 +57,20 @@ export class Studio {
   // ------------------------------------------------------------ state <-> scene
   load(state) { this.trial.clear(); for (const o of this.objs.values()) this.drop(o); this.objs.clear(); this.state = state; this.sel = this.hover = 0; this.many = []; this.haul = null; this.at = Math.min(this.at, state.desks.length); this.wire = this.wires.sel = ''; this.sock = 0; this.tug = null; this.showView(); this.connect(null); this.base = null; this.rebuildDesk(true); this.mark(); this.emit('select', null); }
   /** what is drawn: cables, and the lights and screens of the gear */
-  showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); this.stage.controls.free = this.stage.adrift; this.stage.controls.dirty = true; LIT.value = +v.lit; this.stage.touch(); }
+  showView() { const v = this.state.view; if (!v.cables) { this.pickWire(''); this.connect(null); } this.wires.group.visible = v.cables; for (const o of this.objs.values()) if (o.patch) o.patch.visible = v.patch; this.wires.wall(v.room); this.stage.contact = v.contact; this.stage.showRoom(v.room); this.stage.controls.free = this.stage.adrift; this.stage.controls.dirty = true; LIT.value = +v.lit; this.setLook(); this.stage.touch(); }
+  /** how used everything is, the air, the film and the background blur */
+  setLook() { this.stage.setLook(this.state.look); }
   /** what casts the soft shadow when the room is hidden: [x, z, width, depth, turn, blur, strength] */
   footing() {
     const low = this.desks.flatMap((D) => D.surfaces[0].rects.map(([a, b, c, d]) => [...plan.toRoom(D.plan, (a + b) / 2, (c + d) / 2), b - a, d - c, D.plan.r, 0.42, 0.8]));
     for (const it of this.state.items) { const o = this.objs.get(it.i); if (o?.group.parent !== this.floor.anchor) continue; const [w, d] = this.dims(it), p = o.group.position; low.push([p.x, p.z, w, d, o.group.rotation.y, 0.09, 1]); }
     return low;
+  }
+  /** everything large enough to stand in the light of an LED strip, as boxes: see lines.js. Nearest to the strips first. */
+  blocks() {
+    const P = new THREE.Vector3(), L = this.stage.strips, out = this.desks.flatMap((D) => D.surfaces.flatMap((s, i) => s.rects.map(([a, b, c, d]) => { const [x, z] = plan.toRoom(D.plan, (a + b) / 2, (c + d) / 2), t = i ? 0.022 : 0.028; return [x, s.y - t / 2, z, D.plan.r, b - a, t, d - c]; })));
+    const gear = this.state.items.flatMap((it) => { const r = REG.get(it.t), o = this.objs.get(it.i); if (!o || !['device', 'speaker', 'furniture'].includes(r.cat)) return []; const [w, d, h] = r.size(it.o).map((v) => v / 1000), e = o.group.matrixWorld.elements; o.group.updateWorldMatrix(true, false); P.setFromMatrixPosition(o.group.matrixWorld); return [[P.x + (e[4] * h) / 2, P.y + (e[5] * h) / 2, P.z + (e[6] * h) / 2, Math.atan2(-e[2], e[0]), w, h * 0.96, d]]; });
+    const near = (b) => Math.min(...L.map(([x, , z, w]) => Math.hypot(Math.max(0, Math.abs(b[0] - x) - w / 2), b[2] - z))) - b[5]; return [...out, ...gear.sort((a, b) => near(a) - near(b))];
   }
   setView(k, on = !this.state.view[k]) { if (this.state.view[k] === on) return; this.state.view[k] = on; this.showView(); this.showFrame(); this.commit(); }
   item(i) { return this.state.items.find((x) => x.i === i); }
@@ -418,7 +426,7 @@ export class Studio {
     for (const k of list) if (this.toShelf(k, rack)) { this.place(k); n++; }
     if (n) { this.shadows(); this.showFrame(); this.commit(); } return n;
   }
-  shadows() { this.wires.mark(); let n = 0; for (const it of this.state.items) { const o = this.objs.get(it.i); if (o?.light && o.reg.shadow) o.light.castShadow = n++ < 4; } this.spacers(); this.openings(); this.stage.touch(3); }
+  shadows() { this.wires.mark(); let n = 0; for (const it of this.state.items) { const o = this.objs.get(it.i); if (o?.light && o.reg.shadow) o.light.castShadow = n++ < 4; } this.stage.lamps = [...this.objs.values()].map((o) => o.light).filter(Boolean); this.spacers(); this.openings(); this.stage.touch(3); }
 
   // ------------------------------------------------------------ geometry on a surface
   clamp(sf, x, z, r, w, d) {

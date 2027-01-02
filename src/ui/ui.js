@@ -8,6 +8,7 @@ import { deviceViewer } from './viewer.js';
 import { showroom } from './showroom.js';
 import { WALLS, COVERS, SIDES, MOODS } from '../scene/walls.js';
 import { WINDOWS } from '../scene/daylight.js';
+import { FILMS } from '../scene/lens.js';
 import { ARRANGE, MAX_DESKS } from '../scene/plan.js';
 import * as store from '../store.js';
 import { BPM } from '../scene/clock.js';
@@ -36,6 +37,7 @@ const TAB = {
   light: IC.sun,
   walls: svg('<path d="M3 5h18v14H3zM3 9.700h18M3 14.300h18M9.5 5v4.700M15 9.700v4.600M9.5 14.300V19"/>'),
   furnish: svg('<path d="M7 11V5.500A1.500 1.500 0 0 1 8.500 4h7A1.500 1.500 0 0 1 17 5.500V11M5 11.500a1.800 1.800 0 0 1 1.800 1.800V15h10.400v-1.700A1.800 1.800 0 0 1 19 11.500a1.800 1.800 0 0 1 0 3.600V18H5v-2.900a1.800 1.800 0 0 1 0-3.600zM7 18v2M17 18v2"/>'),
+  look: svg('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.600"/><path d="M14.300 9.200l4.300-3.800M15.500 13l4.500 2M9.700 14.800l-4.300 3.800M8.500 11L4 9"/>'),
   floor: svg('<path d="M7.5 6h9L21 18H3zM10.7 6 9.2 18M13.3 6l1.5 12"/>'),
 };
 const SHAPES = { side: '<path d="M3 8h19v10H3zM24 8h19v10H24z"/>', facing: '<path d="M12 2h22v6H12zM12 18h22v6H12z"/><circle cx="23" cy="13" r="1.6" fill="currentColor" stroke="none"/>', back: '<path d="M12 6h22v6H12zM12 14h22v6H12z"/><circle cx="23" cy="2" r="1.6" fill="currentColor" stroke="none"/><circle cx="23" cy="24" r="1.6" fill="currentColor" stroke="none"/>', u: '<path d="M14 3h18v6H14zM7 3h6v20H7zM33 3h6v20h-6z"/><circle cx="23" cy="16" r="1.6" fill="currentColor" stroke="none"/>', square: '<path d="M14 1.5h18v6H14zM14 18.5h18v6H14zM7 5h6v16H7zM33 5h6v16h-6z"/><circle cx="23" cy="13" r="1.6" fill="currentColor" stroke="none"/>' };
@@ -194,6 +196,13 @@ export function mountUI(studio, history, actions, clock) {
       return out;
     },
     floor: () => { const r = S().room; return [...hidden(), h('h2', {}, 'Floor'), r.size === 'space' ? h('p', { className: 'hint' }, 'There is no floor in outer space. Carpets do fly, though.') : seg('c2', Object.entries(FLOORS).map(([k, v]) => [k, v.name, `<span class="sw" style="background:${v.sw}"></span>`]), r.floor, (k) => { r.floor = k; studio.setRoom(); commit(); }), h('p', { className: 'hint', style: 'margin:16px 0 7px' }, 'Carpets are with the furniture now.'), h('button', { type: 'button', className: 'opt', style: 'width:100%', onclick: () => { furn = 'rug'; open('furnish'); } }, 'Choose a carpet')]; },
+    look: () => {
+      const L = S().look, live = () => studio.setLook(), pct = (none) => (v) => (v < 0.01 ? none : `${Math.round(v * 100)}%`), set = (k) => (v) => { L[k] = v; live(); }, hint = (t) => h('p', { className: 'hint', style: 'margin:10px 0 0' }, t), sun = studio.stage.win !== 'none';
+      return [h('h2', {}, 'Wear'), slider('New to well used', [0, 1], L.wear, (v) => (v < 0.01 ? 'Brand new' : v < 0.25 ? 'Hardly used' : v < 0.55 ? 'Used' : v < 0.8 ? 'Well used' : 'Years on the road'), set('wear'), commit, 0.01), hint('Dust, fingerprints, scratches and worn edges, on your gear, desk and furniture. Come close to see it.'),
+        h('h2', {}, 'Air'), slider('Haze and dust', [0, 1], L.air, pct('Clear'), set('air'), commit, 0.01), hint(S().room.size === 'space' ? 'There is no air in outer space, so you see nothing of it here.' : sun ? 'Shows the beams of the sun, dust that floats in them and a glow around lamps and neon.' : 'Shows a glow around lamps and neon. For sunbeams, choose what the sun shines through under Light, or hang up a window.'),
+        h('h2', {}, 'Background blur'), slider('Strength', [0, 1], L.blur, pct('Off'), set('blur'), commit, 0.01), hint('What you select stays sharp, or else the middle of the view. Photo mode has its own blur.'),
+        h('h2', {}, 'Film'), seg('c2', Object.entries(FILMS).map(([k, f]) => [k, f.name, `<span class="sw" style="background:${f.sw || 'var(--face)'}"></span>`]), L.film, (k) => { L.film = k; live(); commit(); }), hint('Also in the photos and videos you make.')];
+    },
     furnish: () => {
       const G = { furniture: ['Furniture', 'Stands on the floor. Drag a chair to the desk and it slides under it, or drag gear and plants onto a cabinet or shelf.'], plant: ['Plants', 'The big ones stand on the floor, the small ones on a desk or shelf. Every plant comes in the pot you like.'], small: ['Small things', 'For on the desk. Select a cabinet, bookcase or wall shelf first and they go there.'], wall: ['On the wall', WIDE.includes(S().room.size) ? 'There are no walls here. Choose another size for the room first.' : 'Click one to hang it up, then drag it along the walls. It lines up with what hangs next to it; hold Alt to place it freely. Select a shelf or window first and plants and small things go there.'], rug: ['Carpets', 'Click one to lay it under the desk. Click a carpet in the room to select it, then drag it where you like.'] };
       const list = h('div'), draw = () => list.replaceChildren(h('p', { className: 'hint', style: 'margin:14px 0' }, G[furn][1]), cards(props(furn))); draw();
@@ -286,7 +295,7 @@ export function mountUI(studio, history, actions, clock) {
   }
   const SECTIONS = {
     desk: ['Desk & gear', [['desk', 'Desk', '#dc4a35'], ['gear', 'Gear', '#e87a33'], ['stands', 'Stands', '#eda43a'], ['lights', 'Lamps', '#ecd05a'], ['sound', 'Sound', '#f3efdf'], ['cables', 'Cables', '#8fbab4']]],
-    room: ['Room & light', [['mood', 'Mood', '#c98a9b'], ['size', 'Size', '#9db07a'], ['light', 'Light', '#ecd05a'], ['walls', 'Walls', '#b9805f'], ['floor', 'Floor', '#8f9fb8'], ['furnish', 'Furnish', '#8fbab4']]],
+    room: ['Room & light', [['mood', 'Mood', '#c98a9b'], ['size', 'Size', '#9db07a'], ['light', 'Light', '#ecd05a'], ['walls', 'Walls', '#b9805f'], ['floor', 'Floor', '#8f9fb8'], ['furnish', 'Furnish', '#8fbab4'], ['look', 'Look', '#b7a3d0']]],
   };
   const last = { desk: 'gear', room: 'mood' }, steps = h('div', { className: 'steps', role: 'tablist' }); let section = '';
   const open = (k) => { studio.connect(null); tab = k; show(true); if (tucked) tuck(false); };

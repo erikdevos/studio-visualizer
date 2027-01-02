@@ -14,7 +14,7 @@ No account needed. Your setup stays in your own browser. Built with Three.js and
 
 ## Getting started
 
-The sidebar has two halves. **Desk & gear** holds the desk, gear, stands, lamps, sound and cables. **Room & light** holds the mood, size, light, walls, floor and furniture.
+The sidebar has two halves. **Desk & gear** holds the desk, gear, stands, lamps, sound and cables. **Room & light** holds the mood, size, light, walls, floor, furniture and look.
 
 1. Choose a desk under **Desk**.
 2. Click a device under **Gear** to place it on a free spot, or drag it to where you want it.
@@ -105,8 +105,12 @@ Fill in your own numbers, such as the sockets on your power strip. It counts soc
 - **Sharper when still:** once you stop moving, the picture gets smoother edges and softer shadows within a second or so, also while the lights run. Not in Fast quality.
 - **Size:** a room that fits your desks, your own size from 2 to 12 metres, or an open space without walls. The ceiling is 2.1 to 5 metres high, or left out.
 - **Walls:** each of the four walls in plaster, brick, concrete or wood slats, in any colour, with curtains, foam tiles, fabric panels or wood diffusers on them.
-- **Floor:** oak, grey or dark.
-- **Light:** daylight from night to full sun, straight in or through a window, blinds or leaves (or through the window you hang on a wall), and softboxes on the ceiling with adjustable size, height, colour and softness. LEDs and screens shine on the gear around them, the desk and the wall, and light bounces off whatever stands next to it.
+- **Light:** daylight from night to full sun, straight in or through a window, blinds or leaves (or through the window you hang on a wall), and softboxes on the ceiling with adjustable size, height, colour and softness. LEDs and screens shine on the gear around them, the desk and the wall, and light bounces off whatever stands next to it. Knobs, cables and stands throw shadows in the light of LEDs, screens, neon, string lights and LED strips, and those shadows move with the running lights.
+- **Look:** four things that change the whole picture. They are saved with your setup and go along in share links.
+  - **Wear:** from brand new to years on the road, with dust, fingerprints, scratches and worn edges.
+  - **Air:** beams of sunlight, dust that floats in them, and a glow around lamps and neon.
+  - **Background blur:** what you select stays sharp, or else the middle of the view.
+  - **Film:** warm, cinema, faded, night, or black and white. Also in photos and videos.
 - **Outer space:** the desk floats between a planet, drifting rocks and stars, under one of three skies, or next to a black hole.
 
 ## Furniture and decoration
@@ -225,7 +229,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 ### Scene
 
 - `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
-- `src/scene/desk.js`: the desks: layouts, tops and legs.
+- `src/scene/desk.js`: the desks: layouts, tops and legs. Wooden tops get their grain and relief from `boardMaps()` in `floors.js`, with a layer of varnish.
 - `src/scene/textures.js`: wood and other surfaces, drawn in code.
 - `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor, and -2 to -5 are the back, left, right and front wall.
 - `src/scene/floors.js`: the floors. Each is a few rules in a shader (`at()`), drawn once into a colour and a relief picture that repeat without a seam. A new floor is one line in `FLOORS`, and a new way of laying it one `KIND`.
@@ -242,12 +246,14 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/room.js`: `space()` works out the room from `state.room` (`size`: fit, own, open or space; `w`, `d` and `h` in cm, 0 = as big as the desks need; `x` = desks left or right of the middle; `ceil`) and the desks in it. An open space fades into the backdrop (`fading()` in `stage.js`).
 - `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
 - `src/scene/daylight.js`: what the sun shines through (`state.room.win`). A few lines in the shader of every material follow the sunlight back to a window that isn't drawn, so its pattern stays sharp in a room of any size. It only counts while the studio is drawn, not in the device viewer or the showroom. With a real window on a wall, `through()` follows it back to that one and `sunFor()` says where the sun has to be; `openings()` in `studio.js` tells the stage which windows there are.
-- `src/scene/lines.js`: LED strips as one line of light instead of a row of bulbs. It uses the area lights of Three.js with a sum of its own.
+- `src/scene/lines.js`: LED strips as one line of light instead of a row of bulbs. It uses the area lights of Three.js with a sum of its own. Shadows come from simple boxes around desks and gear (`blocks()` in `studio.js`, at most 20).
 - `src/scene/mirror.js`: what the gear reflects: a small, simple copy of the room with its colours, window, softboxes and strips, drawn again when one of those changes.
 - `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
 - `src/scene/contact.js`: contact shadows where things meet, and the light that bounces off what is next to it, both worked out from the finished picture (`state.view.contact`).
-- `src/scene/spill.js`: the light of the gear itself. Lamps and screens are added up into at most 96 lights, which follow the clock, and are laid over the finished picture, so the room isn't drawn again for them. `gear` in `stage.js` sets how strong it is. The same pass gives sunlight behind a see-through case its colour (at most four cases).
-- `src/scene/finish.js`: what things are made of: moulded plastic, rubber, gloss, brushed metal, painted steel, wood, and clear or smoked plastic you can see through. `FINISH` holds roughness, metal and texture per material; grain, scratches and wear are drawn in the shader. Clear plastic leads light to its edges, so its sides glow.
+- `src/scene/spill.js`: the light of the gear itself. Lamps and screens are added up into at most 128 lights, which follow the clock, and are laid over the finished picture, so the room isn't drawn again for them. `gear` in `stage.js` sets how strong it is. For shadows, `clear()` walks through the finished picture from each spot to the lamp, so only what is on screen throws one. The same pass gives sunlight behind a see-through case its colour (at most four cases).
+- `src/scene/air.js`: sunbeams, the haze around lamps and floating dust (`state.look.air`). The beams are followed through the shadows of the sun when the room is drawn; the haze is a sum per lamp, so it keeps up with the lights. There is no air in outer space.
+- `src/scene/lens.js`: background blur while you look around, and the films (`state.look.blur`, `state.look.film`). A new film is one line in `FILMS`. Photo mode has a blur of its own.
+- `src/scene/finish.js`: what things are made of: moulded plastic, rubber, gloss, brushed metal, painted steel, wood, and clear or smoked plastic you can see through. `FINISH` holds roughness, metal and texture per material; grain, scratches and wear are drawn in the shader. `WEAR` says how used everything is (`state.look.wear`). Clear plastic leads light to its edges, so its sides glow.
 - `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
 - `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
 - `src/scene/photo.js`, `src/ui/photo.js`: photo mode. A picture is the average of 40 to 160 drawings with the camera, sun and lens moved a little; the turntable video is recorded from the screen.

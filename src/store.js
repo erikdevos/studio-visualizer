@@ -9,13 +9,16 @@ import { BOX, PANELS, defaultBox } from './scene/softbox.js';
 import { WALLS, COVERS, defaultWalls } from './scene/walls.js';
 import { ROOM, SIZES } from './scene/room.js';
 import { SKIES } from './scene/cosmos.js';
+import { FILMS } from './scene/lens.js';
 import { WINDOWS } from './scene/daylight.js';
 import { MAX_OUTLETS, OUTLET_ON, OUTLET_Y } from './scene/outlets.js';
 
 const KEY = 'studio-planner.current', SAVED = 'studio-planner.saved';
 export const defaultDesk = () => ({ x: 0, z: 0, r: 0, layout: 'wide', w: 180, d: 80, h: 74, side: 'r', shelf: 18, mat: 'oak', color: '#3f5a50', legs: 'square', legColor: '#1d1e20', plug: 0, sockets: 0, strip: false, stripColor: '#ff7a3d', stripPower: 0.6 });
 export const defaultRoom = () => ({ light: 0.55, win: 'panes', size: 'fit', sky: 'nebula', w: 0, d: 0, x: 0, h: 330, ceil: true, spot: 'wall', outlets: [], walls: defaultWalls(), floor: 'oak', box: defaultBox() });
-export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true, contact: true }, items: [] });
+/** how used everything is, how thick the air is, film and background blur */
+export const defaultLook = () => ({ wear: 0.3, air: 0.35, film: 'none', blur: 0 });
+export const empty = () => ({ v: 1, desk: defaultDesk(), desks: [], shape: 'side', room: defaultRoom(), look: defaultLook(), tempo: { bpm: 120, on: true }, cables: defaultCables(), view: { cables: true, patch: true, lit: true, tags: true, room: true, contact: true }, items: [] });
 
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const hexc = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -45,6 +48,7 @@ export function sanitize(raw) {
   s.room.outlets = outletsOf(M.outlets); for (const d of [s.desk, ...s.desks]) if (!s.room.outlets.some((o) => o.i === d.plug)) d.plug = 0;
   s.tempo = { bpm: Math.round(num(raw?.tempo?.bpm, ...BPM, 120)), on: raw?.tempo?.on !== false };
   for (const k in s.view) s.view[k] = raw?.view?.[k] !== false;
+  { const L = raw?.look, d = s.look; s.look = { wear: num(L?.wear, 0, 1, d.wear), air: num(L?.air, 0, 1, d.air), film: one(L?.film, FILMS, d.film), blur: num(L?.blur, 0, 1, d.blur) }; }
   const ids = new Set();
   for (const it of (Array.isArray(raw?.items) ? raw.items : []).slice(0, 200)) {
     const t = RENAMED[it?.t] || it?.t, reg = REG.get(t), i = it?.i | 0; if (!reg || i < 1 || ids.has(i)) continue;

@@ -5,11 +5,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FLOORS, floorMaps, floorMaterial, lay, shade } from './floors.js';
+import { FLOORS, floorMaps, useCard, floorMaterial, lay, shade } from './floors.js';
 import { Gloss } from './gloss.js';
 import { Still } from './still.js';
 import { closeBounce, openBounce, setBounce } from './bounce.js';
 import { LAMP_LAYER } from './clock.js';
+import { setBlocks } from './lines.js';
 import { Softboxes, spread } from './softbox.js';
 import { Walls } from './walls.js';
 import { Contact } from './contact.js';
@@ -17,6 +18,9 @@ import { Spill } from './spill.js';
 import { Cosmos } from './cosmos.js';
 import { Daylight, FACING, SKY, sunFor } from './daylight.js';
 import { Mirror } from './mirror.js';
+import { Air, Motes } from './air.js';
+import { Blur, Film } from './lens.js';
+import { WEAR } from './finish.js';
 
 /** how much is asked of the graphics card: [fewest and most pixels per point, size of the sun's shadows, samples for contact shadows, sharpness while a heavy setup moves, how many pictures make up the one you see when it stands still] */
 export const QUALITY = { fast: ['Fast', 1, 1.25, 0.5, 10, 0.7, 0], normal: ['Normal', 1, 2, 1, 18, 0.5, 24], high: ['High', 2, 2.5, 2, 30, 1, 40] };
@@ -53,16 +57,19 @@ export class ScenePass extends Pass {
   constructor(stage, samples = 4) {
     super(); this.stage = stage; this.needsSwap = false;
     const depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType), o = { type: THREE.HalfFloatType };
-    this.base = new THREE.WebGLRenderTarget(4, 4, { ...o, samples, depthTexture }); this.mix = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture }); this.valid = false; this.spill = new Spill(); this.contact = new Contact(); this.still = null; // both pictures share one depth, so the contact shadows go in on the way from the first to the second
-    this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, ao: { value: null }, k: { value: 0 }, sky: { value: null }, s: { value: 0 }, led: { value: null }, g: { value: 0 }, fine: { value: null }, f: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D t, ao, sky, led, fine; uniform float k, s, g, f; varying vec2 v; ${AROUND}
+    this.base = new THREE.WebGLRenderTarget(4, 4, { ...o, samples, depthTexture }); this.mix = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture }); this.valid = false; this.spill = new Spill(); this.contact = new Contact(); this.air = new Air(); this.still = null; // both pictures share one depth, so the contact shadows go in on the way from the first to the second
+    this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, ao: { value: null }, k: { value: 0 }, sky: { value: null }, s: { value: 0 }, led: { value: null }, g: { value: 0 }, fine: { value: null }, f: { value: 0 }, beam: { value: null }, haze: { value: null }, air: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D t, ao, sky, led, fine, beam, haze; uniform vec2 air; uniform float k, s, g, f; varying vec2 v; ${AROUND}
 void main() { vec4 b = texture2D(t, v); vec3 c = around(b, ao, v, k), own = max(0., b.a - 1.) * 4. * mix(vec3(1.), hueOf(b.rgb), .8); // the colour of the surface itself
+  if (air.x > 0.) c += texture2D(beam, v).rgb;
   if (f > 0.) { vec4 q = texture2D(fine, v); c = mix(c, q.rgb, f); b.a = mix(b.a, q.a, f); own = mix(own, max(0., q.a - 1.) * 4. * mix(vec3(1.), hueOf(q.rgb), .8), f); } // see still.js
   if (g > 0.) { vec4 l = texture2D(led, v); c += g * (own * l.rgb + l.a * step(1.0001, b.a) * l.rgb / max(1e-5, dot(l.rgb, vec3(.3, .5, .2)))); }
   if (s > 0.) c += texture2D(sky, v).rgb * s * (1. - min(1., b.a));
+  if (air.y > 0.) c += texture2D(haze, v).rgb;
   gl_FragColor = vec4(c, 1.); }`, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
   }
-  setSize(w, h) { this.base.setSize(w, h); this.mix.setSize(w, h); this.contact.setSize(w, h); this.spill.setSize(w, h); this.valid = false; }
-  copy(r, from, to, k = 0, sky = 0, g = 0, f = 0) { const u = this.quad.material.uniforms; u.f.value = f; u.fine.value = f ? this.still.mean.texture : null; u.g.value = g; u.led.value = this.spill.out.texture; u.k.value = k; u.s.value = sky; u.sky.value = sky ? this.stage.cosmos.rt.texture : null; u.ao.value = this.contact.out.texture; u.t.value = from.texture; r.setRenderTarget(to); this.quad.render(r); }
+  setSize(w, h) { this.base.setSize(w, h); this.mix.setSize(w, h); this.contact.setSize(w, h); this.spill.setSize(w, h); this.air.setSize(w, h); this.valid = false; }
+  /** ao: this is the step where everything comes together */
+  copy(r, from, to, k = 0, sky = 0, g = 0, f = 0, ao = false) { const u = this.quad.material.uniforms; u.f.value = f; u.fine.value = f ? this.still.mean.texture : null; u.g.value = g; u.led.value = this.spill.out.texture; u.k.value = k; u.s.value = sky; u.sky.value = sky ? this.stage.cosmos.rt.texture : null; u.ao.value = this.contact.out.texture; u.beam.value = this.air.beam.texture; u.haze.value = this.air.haze.texture; u.air.value.set(+(ao && this.air.lit), +(ao && this.air.hazy)); u.t.value = from.texture; r.setRenderTarget(to); this.quad.render(r); }
   render(r, write, read) { const s = this.stage; this.draw(r, s.camera, !s.still); this.copy(r, this.mix, read); }
   /** the room without the lights of the gear, into `to`; on a shiny floor you also see it mirrored */
   room(r, camera, to) {
@@ -72,10 +79,11 @@ void main() { vec4 b = texture2D(t, v); vec3 c = around(b, ao, v, k), own = max(
   /** the whole scene as one camera sees it, into `mix` */
   draw(r, camera, moving) {
     const { scene } = this.stage, bg = scene.background, sh = r.shadowMap.autoUpdate, auto = r.autoClear, out = this.stage.adrift;
-    if (!this.stage.lightsOnly || !this.valid) { const was = this.still?.used; this.still?.reset(); if (this.stage.shade > 0 || was) { if (this.stage.shade > 0) this.stage.shade--; r.shadowMap.needsUpdate = true; } this.room(r, camera, this.base); this.valid = true; this.spill.gather(scene); if (this.stage.contact) this.contact.render(r, this.base.depthTexture, camera, this.base.texture); }
+    if (!this.stage.lightsOnly || !this.valid) { const was = this.still?.used; this.still?.reset(); if (this.stage.shade > 0 || was) { if (this.stage.shade > 0) this.stage.shade--; r.shadowMap.needsUpdate = true; if (this.stage.strips.length) setBlocks(this.stage.blocks()); } this.room(r, camera, this.base); this.valid = true; this.spill.gather(scene); if (this.stage.contact) this.contact.render(r, this.base.depthTexture, camera, this.base.texture); this.air.beams(r, this.base.depthTexture, camera, this.stage, this.stage.haze); }
     if (out) this.stage.cosmos.render(camera, moving);
-    const S = this.stage; this.spill.tone.copy(S.tone); const glow = [this.spill.sum(camera), this.spill.sunny(S.sun, camera, S.gear)].some(Boolean); if (glow) { S.daylight.open(); this.spill.render(r, this.base.depthTexture, camera); S.daylight.close(); }
-    r.autoClear = false; r.shadowMap.autoUpdate = false; this.copy(r, this.base, this.mix, this.stage.contact ? 0.9 : 0, out ? this.stage.cosmos.glow : 0, glow ? this.stage.gear : 0, this.still?.k || 0);
+    const S = this.stage; this.spill.tone.copy(S.tone); const glow = [this.spill.sum(camera), this.spill.sunny(S.sun, camera, S.gear)].some(Boolean); if (glow) { S.daylight.open(); this.spill.render(r, this.base.depthTexture, camera, this.base.texture); S.daylight.close(); }
+    this.air.mist(r, this.base.depthTexture, camera, this.spill, S.lamps, S.gear, S.haze); S.motes.aim(S, camera, this.base.height);
+    r.autoClear = false; r.shadowMap.autoUpdate = false; this.copy(r, this.base, this.mix, this.stage.contact ? 0.9 : 0, out ? this.stage.cosmos.glow : 0, glow ? this.stage.gear : 0, this.still?.k || 0, true);
     scene.background = null; camera.layers.set(LAMP_LAYER); r.render(scene, camera); camera.layers.set(0); scene.background = bg;
     r.shadowMap.autoUpdate = sh; r.autoClear = auto;
   }
@@ -84,7 +92,7 @@ void main() { vec4 b = texture2D(t, v); vec3 c = around(b, ao, v, k), own = max(
 export class Stage {
   constructor(host) {
     this.quality = 'normal'; this.fixed = 0; this.photo = null; const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }));
-    r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; this.shade = 3; // shadows are only worked out again when something else than the camera moves
+    useCard(r); r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; this.shade = 3; // shadows are only worked out again when something else than the camera moves
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping; r.setPixelRatio(Math.min(2, devicePixelRatio));
     host.append(r.domElement); this.host = host;
@@ -108,13 +116,18 @@ export class Stage {
     this.ground.onBeforeRender = () => { const u = this.ground.material.uniforms, f = this.footing().slice(0, SPOTS); u.n.value = f.length; f.forEach(([x, z, w, d, r, blur, k], q) => { u.box.value[q].set(x, z, w / 2, d / 2); u.fx.value[q].set(r, blur, k); }); };
     s.add(this.floor, this.ground); this.top = new Softboxes(s);
 
+    this.motes = new Motes(s); this.lamps = []; /* the desk lamps that are on */ this.airy = 0; // how thick the air is
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     this.composer = new EffectComposer(r, rt);
-    const main = new ScenePass(this); this.contacts = main.contact; this.calm = main.still = new Still(this, main); this.composer.addPass(main);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.5, 1.25); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    const main = new ScenePass(this); this.contacts = main.contact; this.calm = main.still = new Still(this, main); this.composer.addPass(main); this.blur = new Blur(() => main.base.depthTexture, this.camera); this.composer.addPass(this.blur);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.5, 1.25); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.film = new Film(); this.composer.addPass(this.film);
     new ResizeObserver(() => this.resize()).observe(host); this.resize();
     this.inset = { l: 0, r: 0, b: 0 }; this.dirty = 3; c.onChange = () => { this.roam = performance.now(); this.look(); };
   }
+  /** there is no air in outer space */
+  get haze() { return this.adrift ? 0 : this.airy; }
+  /** how used everything is, how thick the air is, the film and the background blur */
+  setLook({ wear, air, film, blur }) { const again = WEAR.value !== wear || this.airy !== air; WEAR.value = wear; this.airy = air; if (this.film.id !== film) this.film.set(film); if (this.blur.much !== blur) this.blur.set(blur); again ? this.touch() : this.look(); }
   /** draw again: something in the room changed */
   touch(n = 2) { this.shade = Math.max(this.shade, n); this.look(n); }
   /** draw again: only the camera moved */
@@ -161,7 +174,7 @@ export class Stage {
     if (this.win !== 'none' && this.panes?.length) { const w = this.panes[0], [n, u, at] = FACING[w.wall]; this.sunAt = sunFor(w, sp, x, z); this.daylight.through({ n, u, far: at(sp), kind: w.kind, holes: this.panes.filter((p) => p.wall === w.wall).map((p) => [p.x, p.y, p.w / 2, p.h / 2]) }); }
     if (this.sunAt) sun.position.set(x + this.sunAt[0] * k, 0.7 + this.sunAt[1] * k, z + this.sunAt[2] * k); sun.target.position.set(x, 0.7, z); this.rim.position.set(x + 3 * k, 1.35, z - 2.6 * k); this.rim.target.position.set(x, 0.7, z);
     if (c.right !== 2.4 * k) { Object.assign(c, { left: -2.4 * k, right: 2.4 * k, top: 2.4 * k, bottom: -2.4 * k, far: 9 * k }); c.updateProjectionMatrix(); }
-    this.top.set(this.box, box, this.zWall, sp.ceil ? sp.h : 0);
+    this.motes.fit(sp.rect, x, z, sp.ceil ? sp.h : 2.8); this.top.set(this.box, box, this.zWall, sp.ceil ? sp.h : 0);
     if (!this.adrift) this.reflect(sp, box, x, z); this.reply(sp);
     if (sun.shadow.mapSize.x !== px) { sun.shadow.mapSize.set(px, px); sun.shadow.map?.dispose(); sun.shadow.map = null; } this.touch();
   }
@@ -212,14 +225,16 @@ export class Stage {
   }
   /** something small changed: draw it again without losing the sharp picture */
   renew() { this.calm.k === 1 ? this.calm.renew() : this.look(1); }
+  /** what is sharp with background blur: what is selected, or else what you look at. It glides there. */
+  focus() { const c = this.camera, p = this.sharpAt?.() || this.controls.target, d = Math.max(0.1, p.clone().sub(c.position).dot(new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion))), b = this.blur, now = performance.now(), to = b.sharp + (d - b.sharp) * (1 - Math.exp(-Math.min(now - (this.eyed || 0), 1000) / 90)); this.eyed = now; if (Math.abs(d - b.sharp) < 0.004 * d) return; b.sharp = to; this.recast = true; }
   fly(pos, tgt) { this.controls.halt(); const a = this.camera.position.clone(), b = this.controls.target.clone(), A = new THREE.Vector3(...pos), B = new THREE.Vector3(...tgt); if (!this.started || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.camera.position.copy(A); this.controls.target.copy(B); this.started = 1; this.controls.dirty = true; this.controls.update(); this.touch(); return; } this.flight = { a, b, A, B, t: performance.now() }; }
   start(onFrame) {
     this.renderer.setAnimationLoop((now) => {
       if (this.asleep) return; // the device viewer is in front of it
       if (this.flight) { const f = this.flight, k = Math.min(1, (now - f.t) / 700), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; this.camera.position.lerpVectors(f.a, f.A, e); this.controls.target.lerpVectors(f.b, f.B, e); this.controls.dirty = true; if (k === 1) this.flight = null; }
-      this.controls.flying = !!this.flight; this.walker ? this.walker.step(now) : this.controls.update(now); const running = onFrame?.(now);
+      this.controls.flying = !!this.flight; this.walker ? this.walker.step(now) : this.controls.update(now); const running = [onFrame?.(now), this.motes.tick(now, this, this.haze)].some(Boolean); if (this.blur.enabled) this.focus();
       this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.touch(); /* what hangs on a wall throws a shadow */ if (this.photo?.step(now)) return; if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }
-      else if ((running || (this.adrift && !this.still)) && now - (this.last || 0) > 30) { this.last = now; this.lightsOnly = true; this.composer.render(); this.lightsOnly = false; } // about 30 times a second
+      else if ((running || this.recast || (this.adrift && !this.still)) && now - (this.last || 0) > 30) { const slow = now - this.last > 34; this.last = now; this.recast = false; if (slow) this.refine(now); /* no frames in between to do it in */ this.lightsOnly = true; this.composer.render(); this.lightsOnly = false; } // about 30 times a second
       else if (this.refine(now) && !running) { this.lightsOnly = true; this.composer.render(); this.lightsOnly = false; }
     });
   }

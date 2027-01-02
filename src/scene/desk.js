@@ -1,6 +1,6 @@
 // Desk layouts, tops and legs. All values in metres unless noted.
 import * as THREE from 'three';
-import { wood } from './textures.js';
+import { boardMaps } from './floors.js';
 import { finish } from './finish.js';
 
 export const LAYOUTS = {
@@ -21,11 +21,10 @@ export const LEGS = { square: 'Steel frame', hairpin: 'Hairpin', trestle: 'Trest
 
 const T = 0.028; // top thickness
 
-export function topMaterial(desk, repeat = 1.2) {
+export function topMaterial(desk) {
   const t = TOPS[desk.mat] || TOPS.oak;
   if (!t.tex) return finish(new THREE.MeshStandardMaterial({ color: t.color || desk.color }), { unit: 1000, coat: [0.36, 0, 0.3, 0] });
-  const map = wood(...t.tex).clone(); map.repeat.set(1 / repeat, 2 / repeat); map.needsUpdate = true;
-  return finish(new THREE.MeshStandardMaterial({ map }), { unit: 1000, coat: [0.44, 0, 0.25, 0] });
+  return finish(new THREE.MeshPhysicalMaterial({ ...boardMaps(t.tex), clearcoat: 0.3, clearcoatRoughness: 0.24 }), { unit: 1000, coat: 'board' }); // grain with relief under a smooth layer of varnish
 }
 
 const slab = (shape, mat, y, t = T) => {

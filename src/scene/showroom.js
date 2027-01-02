@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { REG, devices } from '../registry.js';
 import { ERAS, TABLES } from '../data/showroom.js';
 import { LAMP_LAYER, LIT, TIME, liveMat } from './clock.js';
+import { WEAR } from './finish.js';
 import { toRoom } from './plan.js';
 import { planks, wood } from './textures.js';
 import { Walk } from './walk.js';
@@ -180,6 +181,6 @@ export class Showroom {
     const n = this.spot(); if (n !== this.stop_) { this.stop_ = n; this.near(n); }
     const [x, z] = W.at; if (this.fresh || !this.shadeAt || Math.hypot(x - this.shadeAt[0], z - this.shadeAt[1]) > 1.5) { const ax = Math.round(x * 2) / 2, az = Math.round((z - Math.cos(W.yaw) * 2.5) * 2) / 2; this.shadeAt = [x, z]; this.fresh = false; this.sun.target.position.set(ax, 0.8, az); this.sun.position.set(ax - 2.2, 8.5, az + 2.6); this.renderer.shadowMap.needsUpdate = true; this.touch(); }
     if (this.play) this.pos = (this.pos + (dt * this.bpm) / 15000) % 1536; if (this.dirty > 0) this.dirty--; else if (!this.play || now - this.drawn < 45) return; this.drawn = now;
-    const was = [TIME.uT.value, TIME.uPlay.value, LIT.value]; TIME.uT.value = this.pos; TIME.uPlay.value = +this.play; LIT.value = 1; this.composer.render(dt / 1000); [TIME.uT.value, TIME.uPlay.value, LIT.value] = was;
+    const was = [TIME.uT.value, TIME.uPlay.value, LIT.value]; TIME.uT.value = this.pos; TIME.uPlay.value = +this.play; LIT.value = 1; const worn = WEAR.value; WEAR.value = 0; /* everything in the shop is new */ this.composer.render(dt / 1000); WEAR.value = worn; [TIME.uT.value, TIME.uPlay.value, LIT.value] = was;
   }
 }

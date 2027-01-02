@@ -6,6 +6,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ScenePass } from './stage.js';
+import { Film } from './lens.js';
 import { disc, softly, spread } from './still.js';
 
 /** name, width and height in pixels; `screen` has the shape of the window */
@@ -23,22 +24,22 @@ class Develop {
     const quad = (fragmentShader, o) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader, fragmentShader, depthTest: false, depthWrite: false, ...o }));
     this.add = quad('uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(min(texture2D(t, v).rgb, 24.), 1.); }', { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     this.part = quad('uniform sampler2D t; uniform float k; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).rgb * k, 1.); }', { blending: THREE.NoBlending });
-    const b = stage.bloom; this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), b.strength, b.radius, b.threshold); this.finish = new OutputPass();
+    const b = stage.bloom; this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), b.strength, b.radius, b.threshold); this.finish = new OutputPass(); this.film = new Film(); this.plain = t(THREE.HalfFloatType);
   }
   /** w, h: the picture; gw, gh: the same part of the screen, so lights glow as wide as they do there */
-  size(w, h, gw, gh) { this.w = w; this.h = h; this.pass.setSize(w, h); for (const t of [this.sum, this.mean, this.out]) t.setSize(w, h); this.bloom.setSize(gw, gh); this.n = 0; }
+  size(w, h, gw, gh) { this.w = w; this.h = h; this.pass.setSize(w, h); for (const t of [this.sum, this.mean, this.out, this.plain]) t.setSize(w, h); this.film.setSize(w, h); this.bloom.setSize(gw, gh); this.n = 0; }
   /** view: [width and height of the whole view, place of the picture in it], in pixels of the picture; blur: [radius of the lens in metres, distance that is sharp] */
   sample([W, H, X, Y], [lens, far], soft) {
     const r = this.r, st = this.stage, from = st.camera, c = this.cam, i = this.n++, auto = r.autoClear; c.fov = from.fov; c.near = from.near; c.far = from.far; c.aspect = W / H;
     const [jx, jy] = spread(i, 0.7548776662, 0.569840291), [lx, ly] = disc(spread(i, 0.8191725134, 0.6710436067)).map((v) => v * lens), px = H / 2 / Math.tan((c.fov * Math.PI) / 360) / far;
     c.quaternion.copy(from.quaternion); c.position.copy(from.position).add(new THREE.Vector3(lx, ly, 0).applyQuaternion(c.quaternion)); c.setViewOffset(W, H, X + jx - 0.5 - lx * px, Y + jy - 0.5 + ly * px, this.w, this.h); c.updateMatrixWorld();
-    this.pass.contact.spin(i * 0.618034); st.gloss.spin(i * 0.381966); this.pass.valid = false; const draw = () => this.pass.draw(r, c, false); soft ? softly(st, i, draw) : draw(); st.gloss.spin(0);
+    this.pass.contact.spin(i * 0.618034); this.pass.air.spin(i * 0.754878); st.gloss.spin(i * 0.381966); this.pass.valid = false; const draw = () => this.pass.draw(r, c, false); soft ? softly(st, i, draw) : draw(); st.gloss.spin(0);
     r.autoClear = false; r.setRenderTarget(this.sum); if (!i) { r.setClearColor('#000', 0); r.clear(); r.setClearColor('#000', 1); } this.add.material.uniforms.t.value = this.pass.mix.texture; this.add.render(r); r.autoClear = auto; r.setRenderTarget(null);
   }
   /** the average so far, with glow and colours, on the screen or kept in `out` */
   show(screen) {
     const r = this.r, u = this.part.material.uniforms; u.t.value = this.sum.texture; u.k.value = 1 / this.n; r.setRenderTarget(this.mean); this.part.render(r);
-    this.bloom.strength = this.stage.bloom.strength; this.bloom.render(r, null, this.mean, 0, false); this.finish.renderToScreen = screen; this.finish.render(r, this.out, this.mean); r.setRenderTarget(null);
+    this.bloom.strength = this.stage.bloom.strength; this.bloom.render(r, null, this.mean, 0, false); const F = this.film, id = this.stage.film.id; if (F.id !== id) F.set(id); this.finish.renderToScreen = screen && !F.enabled; this.finish.render(r, F.enabled ? this.plain : this.out, this.mean); if (F.enabled) { F.renderToScreen = screen; F.render(r, this.out, this.plain); } r.setRenderTarget(null);
   }
   /** wait until the graphics card has caught up */
   ready() { const t = this.sum, B = t.texture.type === THREE.FloatType ? Float32Array : Uint16Array; return this.r.readRenderTargetPixelsAsync(t, 0, 0, 1, 1, new B(4)); }
@@ -47,7 +48,7 @@ class Develop {
     const { w, h } = this, raw = new Uint8Array(w * h * 4); await this.r.readRenderTargetPixelsAsync(this.out, 0, 0, w, h, raw);
     const img = new ImageData(w, h); for (let y = 0; y < h; y++) img.data.set(raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(img, 0, 0); return c;
   }
-  dispose() { for (const t of [this.pass.base, this.pass.mix, this.sum, this.mean, this.out]) t.dispose(); this.pass.contact.dispose(); this.pass.spill.dispose(); this.pass.quad.material.dispose(); for (const q of [this.add, this.part]) q.material.dispose(); this.bloom.dispose(); this.finish.dispose(); }
+  dispose() { for (const t of [this.pass.base, this.pass.mix, this.sum, this.mean, this.out, this.plain]) t.dispose(); this.pass.contact.dispose(); this.pass.air.dispose(); this.film.quad.material.dispose(); this.pass.spill.dispose(); this.pass.quad.material.dispose(); for (const q of [this.add, this.part]) q.material.dispose(); this.bloom.dispose(); this.finish.dispose(); }
 }
 
 const store = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
@@ -79,7 +80,7 @@ export class Photo {
   focus(x, y) { const C = this.stage.controls, p = C.grab(x, y); if (p) { this.at = p.clone(); this.stage.look(1); this.onFocus(x, y); } }
 
   start() {
-    if (this.on) return; const st = this.st, s = this.stage, C = s.controls, c = s.camera; st.select(0); st.connect(null); st.hover = 0; st.showFrame(); st.ring.visible = false; s.sharpen();
+    if (this.on) return; const st = this.st, s = this.stage, C = s.controls, c = s.camera; st.select(0); st.connect(null); st.hover = 0; st.showFrame(); st.ring.visible = false; s.sharpen(); s.blur.enabled = false; // the lens of photo mode does this better
     if (s.flight) { c.position.copy(s.flight.A); C.target.copy(s.flight.B); s.flight = null; } C.halt(); C.keys.clear(); C.aim(); const H = s.host.clientHeight, free = [s.host.clientWidth - s.inset.l, H - s.inset.b];
     this.was = { p: c.position.clone(), t: C.target.clone(), fov: c.fov, light: s.renderer.toneMappingExposure, far: C.far, box: C.box.clone(), tool: C.tool, tap: C.onTap }; this.at = (C.hit(...C.middle()) || C.target).clone(); this.q = 0;
     C.tool = 'turn'; C.el.dataset.tool = 'turn'; C.tapping = true; C.onTap = (e) => this.focus(e.clientX, e.clientY); C.far = 30; C.box = C.box.clone().expandByScalar(1.5); this.clock.hold = true; this.on = true; s.photo = this; this.n = 0; s.renderer.toneMappingExposure = this.was.light * 2 ** this.light;
@@ -87,7 +88,7 @@ export class Photo {
   }
   stop() {
     if (!this.on) return; if (this.busy || this.film) return this.cancel(); const st = this.st, s = this.stage, C = s.controls, w = this.was; this.on = false; s.photo = null; this.clock.hold = false; this.dev?.dispose(); this.dev = null; st.ring.visible = true;
-    C.halt(); C.g = null; C.tool = w.tool; C.el.dataset.tool = w.tool || ''; C.tapping = false; C.onTap = w.tap; C.far = w.far; C.box = w.box; s.renderer.toneMappingExposure = w.light; s.camera.fov = w.fov; s.camera.position.copy(w.p); C.target.copy(w.t); C.mode(null); this.onToggle(false); C.dirty = true; C.update(); s.touch();
+    C.halt(); C.g = null; C.tool = w.tool; C.el.dataset.tool = w.tool || ''; C.tapping = false; C.onTap = w.tap; C.far = w.far; C.box = w.box; s.renderer.toneMappingExposure = w.light; s.blur.set(s.blur.much); s.camera.fov = w.fov; s.camera.position.copy(w.p); C.target.copy(w.t); C.mode(null); this.onToggle(false); C.dirty = true; C.update(); s.touch();
   }
   cancel() { if (this.busy) this.busy.stop = true; if (this.film) { this.film.stop = true; this.film.rec.stop(); } }
 
