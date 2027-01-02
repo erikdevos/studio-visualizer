@@ -38,7 +38,7 @@ const vecs = (n, T) => Array.from({ length: n }, () => new T());
 export class Spill {
   constructor() {
     const t = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.half = t(); this.out = t(); this.px = new THREE.Vector2(); this.small = new THREE.Vector2(); this.list = []; this.cases = []; this.on = false;
+    this.half = t(); this.out = t(); this.px = new THREE.Vector2(); this.small = new THREE.Vector2(); this.list = []; this.cases = []; this.on = false; this.tone = new THREE.Color('#fff'); // the colour of the walls
     const view = () => ({ depth: { value: null }, back: { value: new THREE.Matrix4() }, px: { value: this.px } });
     this.find = quad(`${VIEW} ${THROUGH} uniform int n, cases; uniform mat4 into[${CASES}]; uniform vec3 tint[${CASES}], sunAt, sunColor;
       uniform vec4 lamp[${MOST}]; uniform vec3 aim[${MOST}], col[${MOST}], air;
@@ -94,7 +94,7 @@ export class Spill {
     }
     all.sort((a, b) => b[0] - a[0]); const u = this.find.material.uniforms, air = u.air.value.set(0, 0, 0), V = camera.matrixWorldInverse; u.n.value = Math.min(MOST, all.length);
     all.forEach(([, p, n, r, g, b], i) => { air.x += r; air.y += g; air.z += b; if (i >= MOST) return; p.applyMatrix4(V); u.lamp.value[i].set(p.x, p.y, p.z, 0.0042); u.aim.value[i].copy(n.transformDirection(V)); u.col.value[i].set(r, g, b); });
-    air.multiplyScalar(0.2); return (this.on = all.length > 0); // what comes back from the walls and the ceiling
+    air.multiplyScalar(0.2); air.x *= this.tone.r; air.y *= this.tone.g; air.z *= this.tone.b; return (this.on = all.length > 0); // what comes back from the walls and the ceiling
   }
   render(r, depth, camera) {
     for (const q of [this.find, this.grow]) { q.material.uniforms.depth.value = depth; q.material.uniforms.back.value.copy(camera.projectionMatrixInverse); }

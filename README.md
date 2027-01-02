@@ -100,6 +100,9 @@ Fill in your own numbers, such as the sockets on your power strip. It counts soc
 ## Room and light
 
 - **Moods:** eight ready-made looks that set the daylight, walls, floor, LED strip and softbox in one click. Your gear stays as it is.
+- **Floors:** oak, grey and dark planks, herringbone in two shades, concrete, terrazzo, checkered tiles and terracotta, all with relief and a soft sheen. In High quality and in photo mode you see the room reflected in them.
+- **Light from the room:** walls and floor give off light in their own colour, so a red wall makes the things next to it a little red. Leaves let the sun through.
+- **Sharper when still:** once you stop moving, the picture gets smoother edges and softer shadows within a second or so, also while the lights run. Not in Fast quality.
 - **Size:** a room that fits your desks, your own size from 2 to 12 metres, or an open space without walls. The ceiling is 2.1 to 5 metres high, or left out.
 - **Walls:** each of the four walls in plaster, brick, concrete or wood slats, in any colour, with curtains, foam tiles, fabric panels or wood diffusers on them.
 - **Floor:** oak, grey or dark.
@@ -225,6 +228,10 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/desk.js`: the desks: layouts, tops and legs.
 - `src/scene/textures.js`: wood and other surfaces, drawn in code.
 - `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor, and -2 to -5 are the back, left, right and front wall.
+- `src/scene/floors.js`: the floors. Each is a few rules in a shader (`at()`), drawn once into a colour and a relief picture that repeat without a seam. A new floor is one line in `FLOORS`, and a new way of laying it one `KIND`.
+- `src/scene/gloss.js`: the reflection in the floor: the room drawn once more from below it. Blurs more the further away something is.
+- `src/scene/bounce.js`: the daylight that comes back from walls, floor and ceiling, added to every material. `reply()` in `stage.js` says how much. Like the window light it only counts while the studio itself is drawn (`openBounce()`, `closeBounce()`).
+- `src/scene/still.js`: the average of many pictures once the view stands still, without the lights of the gear. `stage.look()` starts it again; `stage.renew()` does so without losing the sharp picture, for small changes.
 - `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
 - `src/scene/walk.js`: walking through the studio at eye height, with collisions.
 - `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).

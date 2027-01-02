@@ -6,7 +6,9 @@ import { add, dyed, pack, part, rng, tint } from './craft.js';
 
 const mm = (v) => v / 1000, POTS = ['#b5653f', '#e6e1d6', '#2b2d30', '#8a9a86', '#c49a45', '#5d7787'], NAMES = ['Terracotta', 'White', 'Charcoal', 'Sage', 'Ochre', 'Blue'], V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const green = (R, a, b) => `#${new THREE.Color(a).lerp(new THREE.Color(b), R()).getHexString()}`;
-const leafy = (k = 0.45) => dyed({ roughness: k, side: 2 });
+/** leaves let some light through: with the sun behind them they glow a fresh yellow-green */
+const thin = () => { const L = THREE.ShaderChunk.lights_fragment_begin, k = L.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'); return L.slice(0, k) + L.slice(k).replace(/RE_Direct\( directLight,[^;]*;/, (s) => `${s}\n\t\treflectedLight.directDiffuse += directLight.color * max( 0., - dot( geometryNormal, directLight.direction ) ) * pow( diffuseColor.rgb, vec3( .75 ) ) * vec3( .85, 1.05, .35 ) * RECIPROCAL_PI * .75;`); };
+const leafy = (k = 0.45) => { const m = dyed({ roughness: k, side: 2 }), was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.onBeforeCompile = function (s, r) { was.call(this, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', thin()); }; m.customProgramCacheKey = () => `${key}|leaf`; return m; };
 /** pot with soil; r = radius at the top, h = height, both in mm. Returns the height of the soil in metres. */
 const pot = (g, r, h, color, round = 0) => { const m = std({ color, roughness: 0.72 }), k = r * (round ? 0.72 : 0.74); g.add(lathe(round ? [[0, 0], [k, 0], [r * 1.02, h * 0.3], [r * 1.06, h * 0.55], [r, h * 0.9], [r * 0.97, h], [r * 0.9, h], [r * 0.9, h * 0.8]] : [[0, 0], [k, 0], [r * 0.94, h * 0.8], [r, h * 0.81], [r * 1.02, h], [r * 0.92, h], [r * 0.9, h * 0.84]], m, 48), lathe([[r * 0.93, h * 0.86], [r * 0.5, h * 0.9], [0, h * 0.89]], std({ color: '#33261d', roughness: 1 }), 32)); return mm(h * 0.88); };
 /** a leaf from its stalk at 0,0,0 along +z, its top side up. edge(t) = half the width at t from 0 to 1, holes cut it to ribbons;

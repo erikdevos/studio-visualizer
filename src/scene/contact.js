@@ -15,7 +15,7 @@ export class Contact {
     const o = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, t = (o) => new THREE.WebGLRenderTarget(4, 4, o);
     this.raw = t(o); this.half = t(o); this.out = t({ type: THREE.HalfFloatType, depthBuffer: false }); this.px = new THREE.Vector2();
     this.find = quad(`${VIEW} uniform mat4 proj; uniform sampler2D t;
-      const float R = .16, W = .42; /* metres: how far a shadow reaches, and a bounce */ uniform float spin;
+      const float R = .16, W = .42, FAR = .85; /* metres: how far a shadow reaches, a bounce, and the soft dark of a corner */ uniform float spin;
       void main() {
         if (texture2D(depth, v).r >= 1.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
         vec3 p = at(v + px * .1), l = p - at(v + px * .1 - vec2(px.x, 0.)), r = at(v + px * .1 + vec2(px.x, 0.)) - p, d = p - at(v + px * .1 - vec2(0., px.y)), u = at(v + px * .1 + vec2(0., px.y)) - p;
@@ -25,12 +25,16 @@ export class Contact {
           float k = (float(i) + .5) / float(N), a = turn + k * 6.2832 * 5.; vec2 q = v + vec2(cos(a) * asp, sin(a)) * size * k * k;
           vec3 w = at(q) - p; float dd = dot(w, w), h = max(0., dot(w, n) - .0012 * -p.z) / sqrt(dd + 1e-7); sum += h * max(0., 1. - dd / (R * R));
         }
+        float deep = 0.; size = min(.34, FAR * proj[1][1] * .5 / -p.z); for (int i = 0; i < N; i++) {
+          float k = (float(i) + .5) / float(N), a = turn * 3. + k * 6.2832 * 4.; vec2 q = v + vec2(cos(a) * asp, sin(a)) * size * (.06 + .94 * k); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue;
+          vec3 w = at(q) - p; float dd = dot(w, w), h = max(0., dot(w, n) - .004 * -p.z) / sqrt(dd + 1e-6); deep += h * max(0., 1. - dd / (FAR * FAR));
+        } deep = min(1., deep * 2.1 / float(N));
         vec3 near = vec3(0.); size = min(.42, W * proj[1][1] * .5 / -p.z);
         for (int i = 0; i < N / 2; i++) {
           float k = (float(i) + .5) / float(N / 2), a = turn * 2. + k * 6.2832 * 3.; vec2 q = v + vec2(cos(a) * asp, sin(a)) * size * k; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue;
           vec3 w = at(q) - p; float dd = dot(w, w), h = max(0., dot(w, n) - .002 * -p.z) / sqrt(dd + 1e-7); near += min(texture2D(t, q).rgb, vec3(1.6)) * h * max(0., 1. - dd / (W * W));
         }
-        gl_FragColor = vec4(near * 2. / float(N), 1. - min(1., sum * 2. / float(N))); }`, { t: { value: null }, depth: { value: null }, back: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, px: { value: this.px }, spin: { value: 0 } }); this.find.material.defines = { N: 18 };
+        gl_FragColor = vec4(near * 2. / float(N), (1. - min(1., sum * 2. / float(N))) * (1. - .55 * deep)); }`, { t: { value: null }, depth: { value: null }, back: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, px: { value: this.px }, spin: { value: 0 } }); this.find.material.defines = { N: 18 };
     const blur = (full) => quad(`${VIEW} uniform sampler2D t; uniform vec2 dir;
       void main() { float z = far(v), n = 1e-4; vec4 s = vec4(0.);
         for (int i = -4; i <= 4; i++) { vec2 q = v + dir * float(i); float w = exp(-float(i * i) * .09) * max(0., 1. - abs(far(q) - z) / (.012 * z + .002)); s += texture2D(t, q) * w; n += w; }

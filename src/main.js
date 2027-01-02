@@ -42,7 +42,7 @@ const fromLink = async () => {
 if (!(await fromLink())) open(store.loadCurrent() || example());
 addEventListener('hashchange', fromLink);
 stage.start((now) => { studio.wires.tick(now); if (stage.dirty > 0) studio.glow.place(); const on = clock.tick(now); ui.beat(on ? clock.pos : -1); return on && studio.state.view.lit; });
-setInterval(() => { if (studio.state.items.some((it) => it.t === 'wall-clock')) stage.look(1); }, 20000); // the clock on the wall keeps time
+setInterval(() => { if (studio.state.items.some((it) => it.t === 'wall-clock')) stage.renew(); }, 20000); // the clock on the wall keeps time
 if (import.meta.env.DEV) window.app = { stage, studio, store, history, clock, ui };
 
 const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 'contact' };

@@ -6,6 +6,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ScenePass } from './stage.js';
+import { disc, softly, spread } from './still.js';
 
 /** name, width and height in pixels; `screen` has the shape of the window */
 export const SIZES = { wide: ['16:9', 3840, 2160], square: ['Square', 2160, 2160], tall: ['Portrait', 2160, 2700], screen: ['Screen', 0, 0] };
@@ -13,8 +14,6 @@ export const SIZES = { wide: ['16:9', 3840, 2160], square: ['Square', 2160, 2160
 export const LENSES = { 24: 'Wide', 50: 'Normal', 85: 'Close-up' };
 const SENSOR = 36, BLUR = 0.02 /* blur at infinity with the slider at its end, as a part of the longest side */, TURN = 12000, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const vertexShader = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-/** evenly spread numbers that stay evenly spread however many you take */
-const spread = (i, a, b) => [(0.5 + i * a) % 1, (0.5 + i * b) % 1], disc = ([u, v]) => { const r = Math.sqrt(u), a = v * Math.PI * 2; return [r * Math.cos(a), r * Math.sin(a)]; };
 
 /** adds pictures up in a target of its own, at any size */
 class Develop {
@@ -33,11 +32,7 @@ class Develop {
     const r = this.r, st = this.stage, from = st.camera, c = this.cam, i = this.n++, auto = r.autoClear; c.fov = from.fov; c.near = from.near; c.far = from.far; c.aspect = W / H;
     const [jx, jy] = spread(i, 0.7548776662, 0.569840291), [lx, ly] = disc(spread(i, 0.8191725134, 0.6710436067)).map((v) => v * lens), px = H / 2 / Math.tan((c.fov * Math.PI) / 360) / far;
     c.quaternion.copy(from.quaternion); c.position.copy(from.position).add(new THREE.Vector3(lx, ly, 0).applyQuaternion(c.quaternion)); c.setViewOffset(W, H, X + jx - 0.5 - lx * px, Y + jy - 0.5 + ly * px, this.w, this.h); c.updateMatrixWorld();
-    const sun = st.sun, at = sun.position.clone(), others = []; if (soft && sun.castShadow && sun.intensity > 0.05) { // the sun is a small disc in the sky
-      const d = at.clone().sub(sun.target.position), a = new THREE.Vector3(0, 1, 0).cross(d).normalize(), b = d.clone().cross(a).normalize(), [sx, sy] = disc(spread(i, 0.5545497, 0.308517)), k = d.length() * 0.022;
-      sun.position.addScaledVector(a, sx * k).addScaledVector(b, sy * k); st.scene.traverse((o) => { if (o.isLight && o !== sun && o.castShadow && o.shadow.autoUpdate) { o.shadow.autoUpdate = false; others.push(o); } }); r.shadowMap.needsUpdate = true;
-    }
-    this.pass.contact.spin(i * 0.618034); this.pass.valid = false; this.pass.draw(r, c, false); sun.position.copy(at); for (const o of others) o.shadow.autoUpdate = true;
+    this.pass.contact.spin(i * 0.618034); st.gloss.spin(i * 0.381966); this.pass.valid = false; const draw = () => this.pass.draw(r, c, false); soft ? softly(st, i, draw) : draw(); st.gloss.spin(0);
     r.autoClear = false; r.setRenderTarget(this.sum); if (!i) { r.setClearColor('#000', 0); r.clear(); r.setClearColor('#000', 1); } this.add.material.uniforms.t.value = this.pass.mix.texture; this.add.render(r); r.autoClear = auto; r.setRenderTarget(null);
   }
   /** the average so far, with glow and colours, on the screen or kept in `out` */
