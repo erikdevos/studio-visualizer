@@ -4,6 +4,13 @@ import { DEVICES, fallback } from './models/devices.js';
 import { buildDevice } from './models/kit.js';
 import { PROPS } from './models/props.js';
 import './models/rugs.js';
+import './models/furnish.js';
+import './models/furniture.js';
+import './models/plants.js';
+import './models/things.js';
+import './models/hangings.js';
+import './models/neon.js';
+import './models/window.js';
 import { hasPatch } from './scene/patch.js';
 
 export const REG = new Map();

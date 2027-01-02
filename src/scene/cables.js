@@ -226,7 +226,7 @@ export class Cables {
     this.took = performance.now() - t0; st.stage.touch(2);
   }
   /** the desk whose back edge a cable of item i uses; things on the floor use the desk of the other end, or the nearest one */
-  frame(i, other) { const st = this.st, it = st.item(i), n = st.deskOf(it); if (n >= 0) return st.desks[n]; const m = other ? st.deskOf(st.item(other)) : -1; if (m >= 0) return st.desks[m]; const root = it.p ? st.item(it.p) : it; return st.desks[st.nearDesk(root.x, root.z)]; }
+  frame(i, other) { const st = this.st, it = st.item(i), n = st.deskOf(it); if (n >= 0) return st.desks[n]; const m = other ? st.deskOf(st.item(other)) : -1; if (m >= 0) return st.desks[m]; return st.desks[st.nearDesk(...st.footOf(it.p ? st.item(it.p) : it))]; }
   /** a desk with its back right up to the wall */
   walled(F) { return Math.abs(Math.sin(F.plan.r)) < 0.02 && Math.cos(F.plan.r) > 0 && F.plan.z + F.zBack - this.st.stage.zWall < 0.3; }
   /** from a desk's own coordinates to the room, each point once */
@@ -237,7 +237,7 @@ export class Cables {
     const add = (M, w, d, y0, hr, hf, o = {}) => { c.set(0, (y0 + hr) / 2, 0).applyMatrix4(M); out.push({ mat: M.elements, inv: M.clone().invert().elements, w: w / 2, d: d / 2, y0, hr, hf, pad: 0.0015, over: 1, under: true, cx: c.x, cy: c.y, cz: c.z, rad: Math.hypot(w / 2, d / 2, (hr - y0) / 2), ...o }); };
     for (const it of st.state.items) {
       const o = st.objs.get(it.i), r = o.reg, M = o.group.matrixWorld;
-      if (r.cat === 'rug') continue; if (r.cat === 'stand') { if (!r.upright) for (const f of o.surfaces || []) if (f) { const [[a, b, e, g]] = f.rects; add(f.anchor.matrixWorld, b - a, g - e, -0.012, 0, 0, { pad: 0.0005 }); } continue; }
+      if (r.cat === 'rug' || r.cat === 'wall') continue; if (r.cat === 'stand' || r.hollow) { if (!r.upright) for (const f of o.surfaces || []) if (f) { const [[a, b, e, g]] = f.rects; add(f.anchor.matrixWorld, b - a, g - e, -0.012, 0, 0, { pad: 0.0005 }); } continue; }
       const [w, d, h] = solid(st, it), dev = r.cat === 'device'; add(M, w, d, it.p ? 0 : -0.03, dev ? mm(r.h) : h, dev ? mm(r.front) : h, it.p ? { uid: it.i } : { uid: it.i, under: false, over: 5 });
     }
     for (const D of st.desks) {
@@ -386,6 +386,9 @@ export class Cables {
     const over = dir.y > 0.5, back = -d / 2 - 0.022;
     if (over) P.push(W(V(at.x, at.y + 0.066, at.z - 0.004)), W(V(at.x, at.y + 0.076, (at.z + back) / 2 - 0.006)), W(V(at.x, at.y * 0.8, back - 0.012)));
     const y = (s) => s.anchor.getWorldPosition(V()).y;
+    if (it.p && st.item(it.p).s < -1) { // on a wall shelf: down along the wall to the floor
+      const fm = toF(st.surface(0, st.item(it.p).s).anchor.matrixWorld), q = P.at(-1).clone().applyMatrix4(fm.clone().invert()), PW = (a, b, c) => V(a, b, c).applyMatrix4(fm), g = PW(q.x, 0.03, -r); P.push(PW(q.x, 0.012, q.z + 0.07), PW(q.x, 0.01, q.z * 0.5), PW(q.x, 0.012, -0.12), g); return { P, g, s: -1, y: 0, root: it.p };
+    }
     if (it.p) { // down behind the stand, along a post when it is an upright rack
       const po = st.objs.get(it.p), pm = toF(po.group.matrixWorld), pi = pm.clone().invert(), [, pd] = st.dims(st.item(it.p)), q = P.at(-1).clone().applyMatrix4(pi), rear = Math.min(q.z, -pd / 2 - 0.014), x = sf.rack ? (kind === 'power' ? 0.2 : -0.2) + (it.i % 4) * 0.005 : q.x, PW = (a, b, c) => fix(V(a, b, c).applyMatrix4(pm));
       if (sf.rack) P.push(PW((q.x + x) / 2, q.y - 0.02, Math.min(q.z - 0.05, (q.z + rear) / 2)), PW(x, q.y - 0.07, rear + 0.02), PW(x, q.y * 0.5, rear + 0.012), PW(x, 0.05, rear + 0.012)); else P.push(PW(x, q.y * 0.86, rear), PW(x, q.y * 0.3, rear - 0.004));

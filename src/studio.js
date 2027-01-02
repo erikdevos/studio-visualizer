@@ -12,6 +12,7 @@ import { MAX_OUTLETS, aim, limits } from './scene/outlets.js';
 import { Team } from './team.js';
 import { Walk } from './scene/walk.js';
 import { space } from './scene/room.js';
+import { ALONG, SIDES } from './scene/walls.js';
 import { line } from './scene/lines.js';
 import { LAYOUTS, TOPS } from './scene/desk.js';
 
@@ -27,6 +28,11 @@ const rowZ = (k) => Math.round(k.z * 200) / 200;
 /** carpets lie flat on the floor: everything stands on them, and they may overlap */
 const isRug = (it) => REG.get(it.t).cat === 'rug';
 
+/** things that hang on a wall. Their surface number is -2 to -5 (back, left, right, front), x is along the wall and z is minus the height. */
+export const isHung = (it) => REG.get(it.t).on.includes('wall');
+/** the height of the middle of a picture, in metres */
+const EYE = 1.6, NEAT = 0.05;
+
 /** is this stand a rack made for this device? */
 const madeFor = (stand, t) => !!stand && !!REG.get(stand.t).fits?.(t, stand.o);
 
@@ -36,6 +42,7 @@ export class Studio {
     this.ray = new THREE.Raycaster(); this.drag = null;
     this.desks = []; this.at = 0; /* the desk being worked on */ this.deskRoot = new THREE.Group(); stage.scene.add(this.deskRoot); this.ring = new THREE.Group(); this.deskMode = false; this.haul = null;
     this.floor = { anchor: new THREE.Group(), rects: [[-3.2, 3.2, -1, 2.4]], id: -1 }; stage.scene.add(this.floor.anchor); stage.footing = () => (this.desk ? this.footing() : []);
+    this.sides = Object.keys(SIDES).map((k, n) => ({ id: -2 - n, wall: k, anchor: stage.walls.w[k].face, rects: [[-1, 1, -2.4, 0]], low: [], off: true }));
     const fm = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.95, toneMapped: false });
     this.okMat = fm(TINT.one); this.rackMat = fm(TINT.rack); this.badMat = fm(TINT.bad);
     this.frame = new THREE.Group(); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.okMat); this.frame.add(m); }
@@ -72,7 +79,7 @@ export class Studio {
   panel(it) { return this.dims(it)[1] / Math.cos(this.lean(it)); }
   /** highest point of an item standing on a stand's shelf, measured from the stand's foot */
   topOn(sf, k) { if (sf.rack) return REG.get(sf.own.t).size(sf.own.o)[2] / 1000; const [, d, h] = REG.get(k.t).size(k.o), t = Math.abs(sf.anchor.rotation.x); return sf.anchor.position.y + (h * Math.cos(t) + (d / 2) * Math.sin(t)) / 1000; }
-  surface(p, s) { return p ? this.objs.get(p)?.surfaces?.[s] : s < 0 ? this.floor : this.desks[Math.floor(s / PER)]?.surf[s % PER]; }
+  surface(p, s) { return p ? this.objs.get(p)?.surfaces?.[s] : s < -1 ? this.sides[-2 - s] : s < 0 ? this.floor : this.desks[Math.floor(s / PER)]?.surf[s % PER]; }
   /** which desk an item is on, also when it sits in a stand; -1 = the floor */
   deskOf(it) { const s = (it.p ? this.item(it.p) || it : it).s; return s < 0 ? -1 : Math.floor(s / PER); }
   /** the desk closest to a place in the room */
@@ -99,8 +106,8 @@ export class Studio {
     for (const [i, o] of this.objs) if (!this.item(i)) { this.drop(o); this.objs.delete(i); }
     const roots = S.items.filter((x) => !x.p), kids = S.items.filter((x) => x.p);
     for (const it of [...roots, ...kids]) { this.objs.get(it.i) || this.make(it); }
-    for (const it of [...roots, ...kids]) { if (!this.surface(it.p, it.s)) { it.p = 0; it.s = 0; } if (settle && !it.p) this.seat(it); this.place(it); }
-    for (const it of roots) if (settle && this.collides(it, this.surface(0, it.s), it.x, it.z, it.r)) { if (!this.seat(it)) this.crowded++; this.place(it); }
+    for (const it of [...roots, ...kids]) { if (!this.surface(it.p, it.s)) { it.p = 0; it.s = 0; } if (settle && !it.p && !isHung(it)) this.seat(it); this.place(it); }
+    for (const it of roots) if (settle && !isHung(it) && this.collides(it, this.surface(0, it.s), it.x, it.z, it.r)) { if (!this.seat(it)) this.crowded++; this.place(it); }
     this.setRoom(); this.shadows(); this.showFrame();
   }
   /** put a desk in its place in the room */
@@ -121,7 +128,33 @@ export class Studio {
     if (this.state.room.outlets.length) this.wires.mark(); C.box.min.set(e.x0 - 0.9, 0, zb - 0.1); C.box.max.set(e.x1 + 0.9, 2.1, Math.max(1.7, e.z1 + 0.9)); C.far = Math.max(6, Math.hypot(e.x1 - e.x0, e.z1 - e.z0) * 1.9);
     if (sp.size === 'own') { const { l, r, b, f } = sp.rect; C.box.min.set(l, 0, b); C.box.max.set(r, Math.max(2.1, sp.h), f); C.far = Math.max(C.far, Math.min(26, Math.hypot(sp.W, sp.D) * 1.9)); } // you can look into every corner of a room you sized yourself
     if (this.void !== this.adrift) { this.void = this.adrift; this.sock = 0; this.wires.mark(); } C.free = this.stage.adrift; C.dirty = true; if (C.free) C.box.min.y = -0.6;
-    this.showDesk();
+    this.showDesk(); this.hang(sp);
+  }
+  /** the walls as they are now: how much of them you can use, and everything that hangs there */
+  hang(sp) {
+    this.shifted = 0; const R = sp.rect, W = this.stage.walls;
+    for (const s of this.sides) {
+      const k = s.wall, q = W.w[k], side = k === 'left' || k === 'right', d = ALONG[k], [a, b] = side ? [R.b, R.f] : [R.l, R.r], w = this.state.room.walls[k], at = q.face.position.x;
+      s.off = !R.on[k] || w.k === 'curtain'; s.rects = [[Math.min(a * d, b * d) + 0.02, Math.max(a * d, b * d) - 0.02, 0.02 - sp.h, -0.1]]; s.low = q.panel ? [[q.panel[0] - at, q.panel[1] - at, -q.panel[3], -q.panel[2], 0]] : [];
+    }
+    for (const it of this.state.items) if (!it.p && isHung(it) && this.objs.has(it.i) && !this.surface(0, it.s).off) { const { x, z } = it; this.settle(it); if (it.x !== x || it.z !== z) { this.place(it); this.shifted++; } }
+    this.openings();
+  }
+  /** tell the sun which windows there are to shine through */
+  openings() {
+    const L = this.state.view.room ? this.state.items.filter((it) => REG.get(it.t).glass && !this.surface(0, it.s).off).map((it) => { const [w, h, up, kind] = REG.get(it.t).glass(it.o); return { wall: this.surface(0, it.s).wall, x: it.x, y: up - it.z, w, h, kind }; }) : [], key = JSON.stringify(L);
+    if (this.panes !== key) { this.panes = key; this.stage.setPanes(L); }
+  }
+  /** where something stands in the room, or what is below it when it hangs on a wall: [x, z] */
+  footOf(it) { if (it.s >= -1) return [it.x, it.z]; const a = this.surface(0, it.s).anchor; a.updateWorldMatrix(true, false); const v = a.localToWorld(new THREE.Vector3(it.x, 0, it.z)); return [v.x, v.z]; }
+  /** can you see it and grab it? Not when it hangs on a wall that is left out or behind a curtain. */
+  shown(it) { if (it.p) return this.shown(this.item(it.p)); const s = this.surface(0, it.s); return !s?.wall || (!s.off && this.stage.walls.seen(s.wall)); }
+  /** while dragging along a wall: in line with what hangs there, with the desk, or at eye height */
+  neat(it, sf, x, z) {
+    const [w, d] = this.dims(it), flat = (r) => Math.abs(Math.sin(2 * r)) < 0.01, size = (o) => { const [a, b] = this.dims(o); return Math.abs(Math.sin(o.r)) > 0.5 ? [b, a] : [a, b]; }; if (!flat(it.r)) return [x, z];
+    const [W, H] = size(it), X = [], Z = [-EYE, -(REG.get(it.t).at || EYE)]; if (sf.wall === 'back') X.push(this.desk.plan.x);
+    for (const o of this.state.items) { if (o === it || o.p || o.s !== sf.id || !flat(o.r)) continue; const [a, b] = size(o); X.push(o.x, o.x + (a - W) / 2, o.x - (a - W) / 2); Z.push(o.z, o.z + (b - H) / 2, o.z - (b - H) / 2); }
+    const near = (v, L) => L.reduce((m, q) => (Math.abs(q - v) < Math.abs(m - v) ? q : m), v + NEAT) , pick = (v, L) => { const q = near(v, L); return q === v + NEAT ? v : q; }; return [pick(x, X), pick(z, Z)];
   }
   // ------------------------------------------------------------ several desks
   /** line around the top of the desk being worked on, while the Desk panel is open */
@@ -181,7 +214,7 @@ export class Studio {
   make(it) {
     const reg = REG.get(it.t), b = reg.build(it.o), group = new THREE.Group(); group.add(b.group); group.userData.uid = it.i;
     const o = { reg, group, light: b.light, shared: b.shared, jacks: b.jacks, picks: [] };
-    o.surfaces = b.surfaces?.map((s, id) => { const a = new THREE.Group(); a.position.set(...s.pos); a.rotation.x = s.tilt; group.add(a); return { id, anchor: a, bay: s.bay, fill: s.fill, rack: s.rack, rects: [s.rack ? [-s.w / 2, s.w / 2, 0, s.d] : [-s.w / 2, s.w / 2, -s.d / 2, s.d / 2]], stand: 1, own: it }; });
+    o.surfaces = b.surfaces?.map((s, id) => { const a = new THREE.Group(); a.position.set(...s.pos); a.rotation.x = s.tilt; group.add(a); return { id, anchor: a, bay: s.bay, max: s.max, fill: s.fill, rack: s.rack, rects: [s.rack ? [-s.w / 2, s.w / 2, 0, s.d] : [-s.w / 2, s.w / 2, -s.d / 2, s.d / 2]], stand: 1, own: it }; });
     for (const s of o.surfaces || []) if (s?.rack) s.anchor.add(s.rack);
     if (reg.cat === 'device' || reg.cat === 'speaker') { const [w, d, h] = this.dims(it, reg), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.y = h / 2; m.visible = false; group.add(m); o.picks = [m]; }
     else b.group.traverse((x) => x.isMesh && !x.userData.noPick && o.picks.push(x));
@@ -192,7 +225,7 @@ export class Studio {
   place(it) { const o = this.objs.get(it.i), s = this.surface(it.p, it.s); if (o.group.parent !== s.anchor) s.anchor.add(o.group);
     if (s.rack) { const a = this.lean(it), h = (o.reg.h + o.reg.front) / 2000; o.group.rotation.set(-a, 0, 0); o.group.position.set(it.x, 0.005 - h * Math.cos(a), it.z + h * Math.sin(a)); }
     else { o.group.position.set(it.x, isRug(it) ? this.layer(it) : 0, it.z); o.group.rotation.set(0, it.r, 0); }
-    this.patch(it, o, s.rack ? this.lean(it) : 0); this.spacers(); this.wires.mark(); this.stage.touch(); }
+    this.patch(it, o, s.rack ? this.lean(it) : 0); this.spacers(); if (o.reg.glass) this.openings(); this.wires.mark(); this.stage.touch(); }
   /** carpets on top of each other: the newest one lies highest */
   layer(it) { let n = 0; for (const o of this.state.items) { if (o === it) break; if (isRug(o)) n++; } return 0.001 + Math.min(n, 12) * 0.0016; }
   /** patch cables between the sockets of a semi-modular synth; lean = tipped up in an upright rack */
@@ -297,7 +330,7 @@ export class Studio {
     Object.assign(k, { x: base.x, z: base.z }); this.toLevel(k, base); this.seat(k);
   }
   /** where gear goes when its stand disappears: the same level, but never the floor for gear that belongs on a desk */
-  toLevel(k, base) { k.p = 0; k.s = base.s; if (base.s >= 0 || REG.get(k.t).on.includes('floor')) return; const n = this.nearDesk(k.x, k.z); k.s = n * PER; [k.x, k.z] = plan.toDesk(this.plans[n], k.x, k.z); }
+  toLevel(k, base) { k.p = 0; k.s = base.s; if (base.s >= 0 || base.s === -1 && REG.get(k.t).on.includes('floor')) return; if (base.s < -1) [k.x, k.z] = this.footOf({ x: k.x, z: k.z, s: base.s }); const n = this.nearDesk(k.x, k.z); k.s = n * PER; [k.x, k.z] = plan.toDesk(this.plans[n], k.x, k.z); }
   /** put gear in the first free shelf of a stand; false when all are taken */
   toShelf(k, stand, dry) {
     const old = { p: k.p, s: k.s, x: k.x, z: k.z, r: k.r };
@@ -336,6 +369,13 @@ export class Studio {
     const near = this.state.items.filter((o) => o.i !== it.i && this.surface(o.p, o.s) === sf && !REG.get(o.t).clear && !isRug(o)).map((o) => { const [ow, od] = this.foot(o, sf); return [o.x, o.z, Math.min(ow, od) / 2 - 0.002]; }), clear = REG.get(it.t).clear; // the circle inside each neighbour: a quick no for most spots
     const hit = ([X, Z]) => !clear && near.some(([a, b, m]) => { const u = a - X, v = b - Z, dx = Math.max(0, Math.abs(u * Math.cos(r) - v * Math.sin(r)) - w / 2), dz = Math.max(0, Math.abs(u * Math.sin(r) + v * Math.cos(r)) - d / 2); return dx * dx + dz * dz < m * m; });
     return L.sort((a, b) => a[2] - b[2]).find((p) => !hit(p) && !this.collides(it, sf, p[0], p[1], r, dim)) || null;
+  }
+  /** where furniture goes by itself: with its back to a wall, beside the desks and not under them, as close to the desk being worked on as it can be. Returns [x, z, turn]. */
+  alongWall(it) {
+    const R = this.stage.rect, [w, d, h] = this.dims(it), air = [w + 0.06, d, h], [[a, b, e, f]] = this.floor.rects, P = this.desk.plan, L = [], low = this.floor.low || [], g = 0.03;
+    const line = (from, to, at) => { for (let q = from; q <= to + 1e-6; q += 0.05) L.push(at(q)); };
+    line(a + w / 2 + g, b - w / 2 - g, (x) => [x, e + d / 2 + g, 0]); if (R.on.left) line(e + w / 2 + g, f - w / 2 - g, (z) => [a + d / 2 + g, z, Math.PI / 2]); if (R.on.right) line(e + w / 2 + g, f - w / 2 - g, (z) => [b - d / 2 - g, z, -Math.PI / 2]);
+    const far = ([x, z]) => Math.hypot(x - P.x, z - P.z); return L.sort((p, q) => far(p) - far(q)).find(([x, z, r]) => !this.collides(it, this.floor, x, z, r, air) && !low.some((l) => this.overlap(this.corners(x, z, r, w, d), lowQuad(l)))) || null;
   }
   /** put a device in a stand: one from the setup (its number) or a new one (its type and options). Returns the stand, or null when there is no room. */
   putIn(i, to, o) {
@@ -378,7 +418,7 @@ export class Studio {
     for (const k of list) if (this.toShelf(k, rack)) { this.place(k); n++; }
     if (n) { this.shadows(); this.showFrame(); this.commit(); } return n;
   }
-  shadows() { this.wires.mark(); let n = 0; for (const it of this.state.items) { const o = this.objs.get(it.i); if (o?.light && o.reg.shadow) o.light.castShadow = n++ < 4; } this.spacers(); this.stage.touch(3); }
+  shadows() { this.wires.mark(); let n = 0; for (const it of this.state.items) { const o = this.objs.get(it.i); if (o?.light && o.reg.shadow) o.light.castShadow = n++ < 4; } this.spacers(); this.openings(); this.stage.touch(3); }
 
   // ------------------------------------------------------------ geometry on a surface
   clamp(sf, x, z, r, w, d) {
@@ -398,8 +438,9 @@ export class Studio {
   collides(it, sf, x, z, r, dim = this.foot(it, sf)) {
     if (sf.rack && (Math.abs(r) > 0.001 || (dim[0] > 0.451 && !REG.get(it.t).mount) || z - dim[1] / 2 < -0.001 || z + dim[1] / 2 > sf.rects[0][3] + 0.001)) return true;
     if (sf.bay) { const [[a, b, e, f]] = sf.rects, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)); if (dim[0] * c + dim[1] * s > b - a + 0.001 || dim[0] * s + dim[1] * c > f - e + 0.001) return true; }
-    if (isRug(it)) return false; const [w, d, h] = dim, C = this.corners(x, z, r, w, d), my = REG.get(it.t).clear?.(it.o) / 1000 || 0;
-    for (const l of sf.low || []) if (h > l[4] && this.overlap(C, lowQuad(l))) return true;
+    if (isRug(it) || sf.off) return false; const [w, d, h] = dim, C = this.corners(x, z, r, w, d), my = REG.get(it.t).clear?.(it.o) / 1000 || 0;
+    const parts = sf === this.floor && REG.get(it.t).parts?.(it.o).map(([a, b, px, pz, t]) => { const c = Math.cos(r), s = Math.sin(r), u = px / 1000, v = pz / 1000; return [this.corners(x + u * c + v * s, z - u * s + v * c, r, a / 1000, b / 1000), t / 1000]; }); // a chair: the seat goes under a desk, the back does not
+    for (const l of sf.low || []) if ((parts || [[C, h]]).some(([q, t]) => t > l[4] && this.overlap(q, lowQuad(l)))) return true;
     if (sf.own && !sf.own.p) {
       const P = sf.own, low = this.surface(0, P.s)?.low; if (low) { const [pw, pd] = this.dims(P), Q = this.corners(P.x, P.z, P.r, pw, pd), top = this.topOn(sf, it); for (const l of low) if (top > l[4] && this.overlap(Q, lowQuad(l))) return true; }
     }
@@ -425,22 +466,28 @@ export class Studio {
     const da = ok ? Math.hypot(a.x - x, a.z - z) : 9; if (da < 0.1) return true;
     Object.assign(it, { x, z, s: s % PER ? s - 1 : s + 1 }); if (this.settle(it) && Math.hypot(it.x - x, it.z - z) < da) return true; Object.assign(it, a); return ok;
   }
-  canSit(it, sf) { const reg = REG.get(it.t); if (sf === this.floor) return reg.on.includes('floor'); if (!reg.on.includes('desk')) return false; if (!sf.stand) return true; if (sf.rack) return reg.cat === 'device' && (reg.mount || this.dims(it)[0] <= 0.451) && this.foot(it, sf)[1] <= sf.rects[0][3] + 0.001; if (sf.bay) { const [w, d] = this.dims(it); if (w > sf.rects[0][1] * 2 + 0.001 || d > sf.rects[0][3] * 2 + 0.001) return false; } const o = this.objs.get(it.i); return !(o ? o.surfaces : reg.cat === 'stand'); }
+  canSit(it, sf) { const reg = REG.get(it.t); if (sf.wall) return !sf.off && reg.on.includes('wall'); if (sf === this.floor) return reg.on.includes('floor'); if (!reg.on.includes('desk')) return false; if (!sf.stand) return true; if (sf.max && this.dims(it)[2] > sf.max) return false; if (sf.rack) return reg.cat === 'device' && (reg.mount || this.dims(it)[0] <= 0.451) && this.foot(it, sf)[1] <= sf.rects[0][3] + 0.001; if (sf.bay) { const [w, d] = this.dims(it); if (w > sf.rects[0][1] * 2 + 0.001 || d > sf.rects[0][3] * 2 + 0.001) return false; } const o = this.objs.get(it.i); return !(o ? o.surfaces : reg.cat === 'stand'); }
 
   // ------------------------------------------------------------ actions
-  newItem(type, o) { const i = Math.max(0, ...this.state.items.map((x) => x.i)) + 1; const it = { i, t: type, p: 0, s: REG.get(type).on.includes('desk') ? this.at * PER : -1, x: 0, z: 0, r: 0, o: { ...REG.get(type).opt, ...o } }; return it; }
+  newItem(type, o) { const i = Math.max(0, ...this.state.items.map((x) => x.i)) + 1; const it = { i, t: type, p: 0, s: REG.get(type).on.includes('desk') ? this.at * PER : REG.get(type).on.includes('wall') ? this.sides.find((s) => !s.off)?.id ?? -2 : -1, x: 0, z: 0, r: 0, o: { ...REG.get(type).opt, ...o } }; return it; }
   /** add at the first free spot; speakers come as a pair */
   /** on the desk being worked on, else on another one with room */
   add(type, o) { const at = this.at; for (const n of [at, ...this.desks.map((_, m) => m).filter((m) => m !== at)]) { this.at = n; if (this.addTo(type, o)) { if (n !== at) { this.at = at; this.setAt(n); } return true; } } this.at = at; return false; }
   addTo(type, o) {
-    const reg = REG.get(type), put = (x, z, r) => { const it = this.newItem(type, o), s = this.surface(it.p, it.s); it.r = r; const p = this.free(it, s, x, z, r); if (!p) return null; it.x = rd(p[0]); it.z = rd(p[1]); this.state.items.push(it); this.make(it); this.place(it); return it; };
+    const reg = REG.get(type), put = (x, z, r, on) => { const it = this.newItem(type, o); it.s = on ?? it.s; const s = this.surface(it.p, it.s); it.r = r; const p = this.free(it, s, x, z, r); if (!p) return null; it.x = rd(p[0]); it.z = rd(p[1]); this.state.items.push(it); this.make(it); this.place(it); return it; };
     const D = this.desk; let it;
     for (const rack of this.state.items.filter((x) => madeFor(x, type))) { const k = this.newItem(type, o); this.state.items.push(k); if (this.toShelf(k, rack)) { this.make(k); this.place(k); it = k; break; } this.state.items.pop(); }
     const near = this.item(this.sel), rack = near && [near, this.item(near.p)].find((x) => x && REG.get(x.t).upright);
     if (!it && rack && reg.cat === 'device') { const k = this.newItem(type, o); this.state.items.push(k); if (this.toShelf(k, rack)) { this.make(k); this.place(k); it = k; } else this.state.items.pop(); } // an upright rack that is selected gets the gear
+    if (!it && near && (reg.cat === 'small' || reg.cat === 'plant') && reg.on.includes('desk') && ['furniture', 'wall'].includes(REG.get(near.t).cat) && this.objs.get(near.i).surfaces) { const k = this.newItem(type, o); this.state.items.push(k); if (this.toShelf(k, near)) { this.make(k); this.place(k); it = k; } else this.state.items.pop(); } // a cabinet or shelf that is selected gets the small things
     if (it) { /* went straight into a rack */ }
     else if (reg.pair) { const x = D.W / 2 - reg.size({})[0] / 2000 - 0.02; const a = put(-x, D.zBack + 0.15, 0.26); it = put(x, D.zBack + 0.15, -0.26); it = it || a; }
     else if (reg.cat === 'rug') it = put(...plan.toRoom(D.plan, 0, 0.35), D.plan.r);
+    else if (reg.on.includes('wall')) { if (!this.state.view.room) this.setView('room', true); const t = this.newItem(type, o), dim = this.dims(t), [w, d] = dim, air = [w + 0.1, d + 0.1, dim[2]], up = -(reg.at || EYE), sides = reg.glass ? [1, 2, 3, 0].map((n) => this.sides[n]) : this.sides; // a window in a side wall gives the nicest light
+      for (const s of sides) if (!it && !s.off) { const [[a, b]] = s.rects, [, , at] = D.mat.elements.slice(12), z0 = ALONG[s.wall] * (at + 0.25), X = s.wall === 'back' ? D.plan.x : s.wall === 'front' ? -D.plan.x : Math.min(b - w / 2, Math.max(a + w / 2, z0)); /* level with the desk */ let x = X; for (let q = 0, hit = false; q < b - a && !hit; q += 0.01) for (const v of [X + q, X - q]) { const p = this.clamp(s, v, up, 0, w, d); if (Math.abs(p[0] - v) < 0.001 && !this.collides(t, s, p[0], p[1], 0, air)) { x = v; hit = true; break; } } it = put(x, up, 0, s.id); } // next to what hangs there, with some air in between
+    }
+    else if (reg.seat) it = put(...plan.toRoom(D.plan, 0, D.D / 2 + 0.16), D.plan.r);
+    else if (reg.cat === 'furniture' || reg.cat === 'plant' && !reg.on.includes('desk')) { const t = this.newItem(type, o), w = this.alongWall(t), p = w || this.anySpot(t, this.floor, ...plan.toRoom(D.plan, 0, D.D / 2 + 1.2), D.plan.r); if (p) it = put(p[0], p[1], w ? w[2] : D.plan.r); }
     else if (!reg.on.includes('desk')) it = put(...plan.toRoom(D.plan, D.W / 2 + 0.35, D.zBack + 0.3), D.plan.r);
     else {
       const z = reg.cat === 'device' ? 0.02 : D.zBack + 0.18; let x = 0;
@@ -467,7 +514,9 @@ export class Studio {
     if (this.sel === i) this.select(0); this.shadows(); this.commit(); if (tight) this.emit('tight', tight);
   }
   duplicate(i = this.sel) { const it = this.item(i); if (!it) return false; const c = { ...structuredClone(it), i: this.newItem(it.t).i }, s = this.surface(c.p, c.s); if (isRug(c)) { c.x += 0.3; c.z += 0.3; } const p = this.free(c, s, c.x, c.z, c.r) || null; if (!p) return false; c.x = rd(p[0]); c.z = rd(p[1]); this.state.items.push(c); this.make(c); this.place(c); this.shadows(); this.select(c.i); this.commit(); return true; }
-  rotate(rad, i = this.sel) { const it = this.item(i); if (!it) return; const was = [it.r, it.x, it.z]; it.r = rd(Math.atan2(Math.sin(rad), Math.cos(rad))); if (!this.settle(it)) [it.r, it.x, it.z] = was; this.place(it); this.showFrame(); }
+  rotate(rad, i = this.sel) { const it = this.item(i); if (!it || REG.get(it.t).level) return; const was = [it.r, it.x, it.z]; it.r = rd(Math.atan2(Math.sin(rad), Math.cos(rad))); if (!this.settle(it)) [it.r, it.x, it.z] = was; this.place(it); this.showFrame(); }
+  /** how far one press turns it: a picture goes from upright to lying down */
+  turnStep(it) { return isHung(it) ? Math.PI / 2 : Math.PI / 12; }
   nudge(dx, dz) { const it = this.item(this.sel); if (!it) return; const s = this.surface(it.p, it.s), [w, d] = this.foot(it, s); if (s.rack) { dx *= 2.5; dz = Math.sign(dz) * U; } const p = this.clamp(s, it.x + dx, it.z + dz, it.r, w, d); if (this.collides(it, s, p[0], p[1], it.r)) return; it.x = rd(p[0]); it.z = rd(p[1]); this.place(it); this.commit(); }
   setOpt(k, v, i = this.sel) { const it = this.item(i); it.o[k] = v; this.refresh(it); if (!it.p) { this.settle(it); this.place(it); } this.showFrame(); }
   mark() { this.base = new Map(this.state.items.map((x) => [x.i, [x.x, x.z, x.p, x.s]])); }
@@ -540,7 +589,7 @@ export class Studio {
     const made = this.addWire(L.kind, L.a, i); L.a = this.sel = 0; this.showFrame(); this.wires.preview(0); this.emit('link', L); this.emit('linked', made);
   }
 
-  focus(i = this.sel) { const it = this.item(i); if (!it) return; const g = this.objs.get(i).group, [w, d, h] = this.dims(it), c = g.localToWorld(new THREE.Vector3(0, h / 2, 0)), q = g.getWorldQuaternion(new THREE.Quaternion()), up = REG.get(it.t).upright, k = Math.max(w, d * 1.6, h) * (up ? 1.8 : 1.45) + 0.1, rack = this.surface(it.p, it.s).rack, v = new THREE.Vector3(...(up ? [0, 0.25, 1] : [0, 0.95, 0.8])).normalize().multiplyScalar(k).applyQuaternion(q); if (rack) v.set(0, 1, -0.2).normalize().multiplyScalar(k).applyQuaternion(rack.getWorldQuaternion(q)); this.stage.fly(c.clone().add(v).toArray(), c.toArray()); }
+  focus(i = this.sel) { const it = this.item(i); if (!it) return; const g = this.objs.get(i).group, [w, d, h] = this.dims(it), c = g.localToWorld(new THREE.Vector3(0, h / 2, 0)), q = g.getWorldQuaternion(new THREE.Quaternion()), up = REG.get(it.t).upright, k = Math.max(w, d * 1.6, h) * (up ? 1.8 : 1.45) + 0.1, rack = this.surface(it.p, it.s).rack, v = new THREE.Vector3(...(isHung(it) ? [0, 1, 0.02] : up ? [0, 0.25, 1] : [0, 0.95, 0.8])).normalize().multiplyScalar(k).applyQuaternion(q); if (rack) v.set(0, 1, -0.2).normalize().multiplyScalar(k).applyQuaternion(rack.getWorldQuaternion(q)); this.stage.fly(c.clone().add(v).toArray(), c.toArray()); }
 
   showFrame(bad = false, note = '') {
     const it = this.item(this.sel), f = this.frame; if (!this.state || !this.desk) return; this.glow.set(this.many.length ? this.many : this.sel, this.drag || this.team.tow?.live ? 0 : this.hover, bad, note);
@@ -552,17 +601,19 @@ export class Studio {
 
   // ------------------------------------------------------------ pointer
   cast(cx, cy) { const r = this.stage.renderer.domElement.getBoundingClientRect(); this.stage.camera.updateMatrixWorld(); this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.stage.camera); return this.ray.ray; }
+  /** everything you can point at */
+  picks() { return this.state.items.flatMap((it) => (this.shown(it) ? this.objs.get(it.i)?.picks || [] : [])); }
   /** the point on gear or desk at a place on the screen: what the camera turns around and zooms to */
-  pickPoint(cx, cy) { this.cast(cx, cy); const list = []; for (const o of this.objs.values()) list.push(...o.picks); this.stage.scene.updateMatrixWorld(); const a = this.ray.intersectObjects(list, false)[0], b = this.ray.intersectObject(this.deskRoot, true)[0], h = !a || (b && b.distance < a.distance) ? b : a; return h ? h.point : null; }
+  pickPoint(cx, cy) { this.cast(cx, cy); const list = this.picks(); this.stage.scene.updateMatrixWorld(); const a = this.ray.intersectObjects(list, false)[0], b = this.ray.intersectObject(this.deskRoot, true)[0], h = !a || (b && b.distance < a.distance) ? b : a; return h ? h.point : null; }
   /** the desks with everything on them */
   bounds() { const b = new THREE.Box3().setFromObject(this.deskRoot); for (const it of this.state.items) { let q = it; while (q.p) q = this.item(q.p); if (q.s >= 0) { const o = this.objs.get(it.i); for (const m of o.picks) b.expandByObject(m); } } b.min.y = Math.max(b.min.y, Math.min(...this.plans.map((d) => d.h)) / 100 - (this.desks.length > 1 ? 0.4 : 0.25)); return b; }
-  pickItem(cx, cy) { this.cast(cx, cy); const list = []; for (const o of this.objs.values()) list.push(...o.picks); this.stage.scene.updateMatrixWorld(); const h = this.ray.intersectObjects(list, false)[0], i = h ? h.object.userData.uid : 0; return i && isRug(this.item(i)) && this.ray.intersectObject(this.deskRoot, true)[0]?.distance < h.distance ? 0 : i; }
+  pickItem(cx, cy) { this.cast(cx, cy); const list = this.picks(); this.stage.scene.updateMatrixWorld(); const h = this.ray.intersectObjects(list, false)[0], i = h ? h.object.userData.uid : 0; return i && isRug(this.item(i)) && this.ray.intersectObject(this.deskRoot, true)[0]?.distance < h.distance ? 0 : i; }
   /** a cable under the pointer that is not hidden behind the desk */
   pickCable(cx, cy) { if (!this.state.view.cables || this.wires.dirty || !this.wires.list.length) return ''; const ray = this.cast(cx, cy), h = this.ray.intersectObject(this.deskRoot, true)[0]; return this.wires.pick(ray, h ? h.distance : 1e9); }
   /** the surface under the pointer, nearest to the camera */
   pickSurface(it, cx, cy) {
     const ray = this.cast(cx, cy), inv = new THREE.Matrix4(), L = new THREE.Ray(), P = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0)); let best = null;
-    const all = [this.floor, ...this.desks.flatMap((d) => d.surf)]; for (const [i, o] of this.objs) if (i !== it.i && o.surfaces) for (const s of o.surfaces.filter(Boolean)) all.push(Object.assign(s, { owner: i }));
+    const all = [this.floor, ...this.sides, ...this.desks.flatMap((d) => d.surf)]; for (const [i, o] of this.objs) if (i !== it.i && o.surfaces && this.shown(this.item(i))) for (const s of o.surfaces.filter(Boolean)) all.push(Object.assign(s, { owner: i }));
     for (const s of all) {
       if (!this.canSit(it, s)) continue; s.anchor.updateWorldMatrix(true, false); L.copy(ray).applyMatrix4(inv.copy(s.anchor.matrixWorld).invert()); if (!L.intersectPlane(plane, P) || L.direction.y >= 0) continue;
       const pad = s.stand ? 0.02 : 0, hit = s.rects.some(([a, b, e, f]) => P.x > a - pad && P.x < b + pad && P.z > e - pad && P.z < f + pad), off = hit ? 0 : Math.min(...s.rects.map(([a, b, e, f]) => Math.hypot(Math.max(a - P.x, 0, P.x - b), Math.max(e - P.z, 0, P.z - f)))), dist = L.origin.distanceTo(P) + (hit ? 0 : 100 + off + (s.stand ? 1e4 : 0));
@@ -594,7 +645,7 @@ export class Studio {
     if (!g.live) { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 5) return; g.live = true; const [sx, sy] = this.toScreen(g.it); g.off = [sx - g.x0, sy - g.y0]; this.emit('drag', true); }
     const it = g.it, h = this.pickSurface(it, e.clientX + g.off[0], e.clientY + g.off[1]); if (!h) return;
     if (h.s.bay || h.s.rack) it.r = 0;
-    const [w, d] = this.foot(it, h.s), sn = (v) => (e.altKey ? v : Math.round(v / SNAP) * SNAP), [x, z] = this.clamp(h.s, sn(h.x), sn(h.z), it.r, w, d);
+    const [w, d] = this.foot(it, h.s), sn = (v) => (e.altKey ? v : Math.round(v / SNAP) * SNAP), at = h.s.wall && !e.altKey ? this.neat(it, h.s, sn(h.x), sn(h.z)) : [sn(h.x), sn(h.z)], [x, z] = this.clamp(h.s, ...at, it.r, w, d);
     it.p = h.s.stand ? h.s.owner : 0; it.s = h.s.id; it.x = rd(x); it.z = rd(z); this.place(it);
     const k = g.from && this.under(it, h.s); if (k && g.over !== k.i) { g.over = k.i; g.swaps = this.swap(it, k, g.from, true); } else if (!k) g.over = 0; // worked out once for each device it passes over
     const bad = !(k && g.swaps) && this.collides(it, h.s, x, z, it.r), next = bad && g.isNew && it.p && this.toShelf(it, this.item(it.p), true);

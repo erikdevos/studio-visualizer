@@ -14,7 +14,7 @@ function shoot(id, cv) {
   if (!r) init(); let src = done.get(id);
   if (!src) {
     const reg = REG.get(id), b = reg.preview ? reg.preview(reg.opt) : reg.build(reg.opt); b.group.traverse((o) => { if (o.isLight) o.visible = false; });
-    scene.add(b.group); const s = new THREE.Box3().setFromObject(b.group), c = s.getCenter(new THREE.Vector3()), flat = reg.cat === 'device', dir = flat ? new THREE.Vector3(-0.22, 1, 0.85) : reg.cat === 'rug' ? new THREE.Vector3(-0.1, 1, 0.5) : new THREE.Vector3(-0.55, 0.5, 1); dir.normalize();
+    scene.add(b.group); const s = new THREE.Box3().setFromObject(b.group), c = s.getCenter(new THREE.Vector3()), flat = reg.cat === 'device', dir = flat ? new THREE.Vector3(-0.22, 1, 0.85) : reg.cat === 'wall' ? new THREE.Vector3(-0.06, 1, 0.22) : reg.cat === 'rug' ? new THREE.Vector3(-0.1, 1, 0.5) : new THREE.Vector3(-0.55, 0.5, 1); dir.normalize();
     cam.position.copy(c).add(dir); cam.lookAt(c); cam.updateMatrixWorld(); let m = 0; const inv = cam.matrixWorldInverse, v = new THREE.Vector3(), tv = Math.tan((cam.fov * Math.PI) / 360);
     for (let i = 0; i < 8; i++) { v.set(i & 1 ? s.max.x : s.min.x, i & 2 ? s.max.y : s.min.y, i & 4 ? s.max.z : s.min.z).applyMatrix4(inv); m = Math.max(m, Math.abs(v.y) / tv + v.z + 1, Math.abs(v.x) / (tv * cam.aspect) + v.z + 1); }
     cam.position.copy(c).addScaledVector(dir, m * 1.06); const lit = LIT.value; LIT.value = 1; r.render(scene, cam); LIT.value = lit; scene.remove(b.group);

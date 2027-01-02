@@ -8,13 +8,13 @@ No account needed. Your setup stays in your own browser. Built with Three.js and
 
 ## Contents
 
-**Using the app:** [Getting started](#getting-started) · [Desks](#desks) · [Gear](#gear) · [Device viewer](#device-viewer) · [Showroom](#showroom) · [Stands and racks](#stands-and-racks) · [Arranging your gear](#arranging-your-gear) · [Cables and power](#cables-and-power) · [Setup check](#setup-check) · [Lamps, speakers and extras](#lamps-speakers-and-extras) · [Room and light](#room-and-light) · [Tempo and lights](#tempo-and-lights) · [Looking around](#looking-around) · [Photo mode](#photo-mode) · [Saving and sharing](#saving-and-sharing) · [Display settings](#display-settings) · [Keyboard shortcuts](#keyboard-shortcuts)
+**Using the app:** [Getting started](#getting-started) · [Desks](#desks) · [Gear](#gear) · [Device viewer](#device-viewer) · [Showroom](#showroom) · [Stands and racks](#stands-and-racks) · [Arranging your gear](#arranging-your-gear) · [Cables and power](#cables-and-power) · [Setup check](#setup-check) · [Lamps, speakers and extras](#lamps-speakers-and-extras) · [Room and light](#room-and-light) · [Furniture and decoration](#furniture-and-decoration) · [Tempo and lights](#tempo-and-lights) · [Looking around](#looking-around) · [Photo mode](#photo-mode) · [Saving and sharing](#saving-and-sharing) · [Display settings](#display-settings) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 **About the project:** [Good to know](#good-to-know) · [Development](#development) · [Where things live](#where-things-live)
 
 ## Getting started
 
-The sidebar has two halves. **Desk & gear** holds the desk, gear, stands, lamps, sound and cables. **Room & light** holds the mood, size, light, walls and floor.
+The sidebar has two halves. **Desk & gear** holds the desk, gear, stands, lamps, sound and cables. **Room & light** holds the mood, size, light, walls, floor and furniture.
 
 1. Choose a desk under **Desk**.
 2. Click a device under **Gear** to place it on a free spot, or drag it to where you want it.
@@ -102,9 +102,23 @@ Fill in your own numbers, such as the sockets on your power strip. It counts soc
 - **Moods:** eight ready-made looks that set the daylight, walls, floor, LED strip and softbox in one click. Your gear stays as it is.
 - **Size:** a room that fits your desks, your own size from 2 to 12 metres, or an open space without walls. The ceiling is 2.1 to 5 metres high, or left out.
 - **Walls:** each of the four walls in plaster, brick, concrete or wood slats, in any colour, with curtains, foam tiles, fabric panels or wood diffusers on them.
-- **Floor:** oak, grey or dark, and five carpets to lay under the desk.
-- **Light:** daylight from night to full sun, straight in or through a window, blinds or leaves, and softboxes on the ceiling with adjustable size, height, colour and softness. LEDs and screens shine on the gear around them, the desk and the wall, and light bounces off whatever stands next to it.
+- **Floor:** oak, grey or dark.
+- **Light:** daylight from night to full sun, straight in or through a window, blinds or leaves (or through the window you hang on a wall), and softboxes on the ceiling with adjustable size, height, colour and softness. LEDs and screens shine on the gear around them, the desk and the wall, and light bounces off whatever stands next to it.
 - **Outer space:** the desk floats between a planet, drifting rocks and stars, under one of three skies, or next to a black hole.
+
+## Furniture and decoration
+
+Under **Furnish**, in the **Room & light** half.
+
+- **Furniture:** a studio chair, sofa, armchair, sideboard, record cabinet, bookcase, side table, electric guitar, guitar amp and flight cases, in several colours and often in any size. New furniture goes against a wall, as close to the desk as it can. The chair slides under the desk until its back touches the edge.
+- **Cabinets and shelves:** drag gear, plants and small things onto a sideboard, record cabinet, side table, flight case or a free shelf of the bookcase. They move along with it, and cables find their way down. Stands and racks don't fit on furniture.
+- **Plants:** monstera, snake plant, rubber plant and palm for the floor; succulent, cactus and pothos for a desk or shelf. Choose the height and the pot. A pothos can hang over the front edge of a shelf.
+- **Small things:** a mug, books, a notebook, cassettes and a record player. With a cabinet or bookcase selected, a click puts them there instead of on the desk.
+- **On the wall:** framed posters in ten designs, a shelf, a clock with the real time, record covers, a guitar, string lights and a neon sign with your own text (`<3` becomes a heart). Drag them along all four walls. They line up with each other, with the desk and at a fitting height; hold Alt to place them freely. Plants, small things and gear can stand on the shelf; cables run down along the wall.
+- **Window:** hills, a city, the sea or a garden, by day and by night, with or without blinds. The sun shines in through it: move the window and the light in the room moves along. With more windows in one wall, it shines through up to four of them. Small plants fit on the sill.
+- **Carpets:** five kinds, to lay under the desk.
+
+What hangs on a wall needs that wall: without it, or behind a curtain, you don't see it, and it is back when the wall is.
 
 ## Tempo and lights
 
@@ -210,7 +224,7 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/stage.js`: renderer, room and daylight. `touch()` redraws after a change, `look()` when only the camera moved (shadows are kept). Heavy setups are drawn less sharply while the view moves.
 - `src/scene/desk.js`: the desks: layouts, tops and legs.
 - `src/scene/textures.js`: wood and other surfaces, drawn in code.
-- `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor.
+- `src/scene/plan.js`: several desks in one room (at most six): the ready-made shapes, snapping, and no desk inside another. The first desk is `state.desk`, the others are in `state.desks`. The surface number of an item is `desk * 10 + level`, its position is measured on that desk; -1 is the floor, and -2 to -5 are the back, left, right and front wall.
 - `src/scene/navigate.js`: camera control for mouse, trackpad, touch, keys and the buttons on the right. You move and zoom from the point you grab, and turn around it. `hit()` tells it what is under the pointer; the limits follow the desk size (`setRoom()` in `studio.js`).
 - `src/scene/walk.js`: walking through the studio at eye height, with collisions.
 - `src/scene/highlight.js`: outline and name tag (yellow: one device, blue: stand or rack with its contents, red: no room).
@@ -220,12 +234,12 @@ Every push to `main` builds the site and publishes it on GitHub Pages (`.github/
 - `src/scene/outlets.js`: power outlets on the walls or in the floor (`state.room.outlets`; empty = one that places itself), and the shortest way for a lead around the desks. `desk.plug` is the outlet chosen for a desk, 0 = the nearest. Desks on the same outlet share it through the strip of the closest desk.
 - `src/scene/room.js`: `space()` works out the room from `state.room` (`size`: fit, own, open or space; `w`, `d` and `h` in cm, 0 = as big as the desks need; `x` = desks left or right of the middle; `ceil`) and the desks in it. An open space fades into the backdrop (`fading()` in `stage.js`).
 - `src/scene/walls.js`: the walls (`state.room.walls`), what hangs on them, and the moods. Colours are free: a texture only says how light or dark the wall is, where the mortar is and how the surface bends the light. A wall you look at from behind is left out.
-- `src/scene/daylight.js`: what the sun shines through (`state.room.win`). A few lines in the shader of every material follow the sunlight back to a window that isn't drawn, so its pattern stays sharp in a room of any size. It only counts while the studio is drawn, not in the device viewer or the showroom.
+- `src/scene/daylight.js`: what the sun shines through (`state.room.win`). A few lines in the shader of every material follow the sunlight back to a window that isn't drawn, so its pattern stays sharp in a room of any size. It only counts while the studio is drawn, not in the device viewer or the showroom. With a real window on a wall, `through()` follows it back to that one and `sunFor()` says where the sun has to be; `openings()` in `studio.js` tells the stage which windows there are.
 - `src/scene/lines.js`: LED strips as one line of light instead of a row of bulbs. It uses the area lights of Three.js with a sum of its own.
 - `src/scene/mirror.js`: what the gear reflects: a small, simple copy of the room with its colours, window, softboxes and strips, drawn again when one of those changes.
 - `src/scene/softbox.js`: the square softboxes on the ceiling (`state.room.box`). Each panel is one or two spotlights; the hard to soft slider spreads and blurs them. Seen from above the panels are left out, their light stays.
 - `src/scene/contact.js`: contact shadows where things meet, and the light that bounces off what is next to it, both worked out from the finished picture (`state.view.contact`).
-- `src/scene/spill.js`: the light of the gear itself. Lamps and screens are added up into at most 40 lights, which follow the clock, and are laid over the finished picture, so the room isn't drawn again for them. `gear` in `stage.js` sets how strong it is. The same pass gives sunlight behind a see-through case its colour (at most four cases).
+- `src/scene/spill.js`: the light of the gear itself. Lamps and screens are added up into at most 96 lights, which follow the clock, and are laid over the finished picture, so the room isn't drawn again for them. `gear` in `stage.js` sets how strong it is. The same pass gives sunlight behind a see-through case its colour (at most four cases).
 - `src/scene/finish.js`: what things are made of: moulded plastic, rubber, gloss, brushed metal, painted steel, wood, and clear or smoked plastic you can see through. `FINISH` holds roughness, metal and texture per material; grain, scratches and wear are drawn in the shader. Clear plastic leads light to its edges, so its sides glow.
 - `src/scene/cosmos.js`: outer space, drawn as a picture of its own behind the desk, so it can move without drawing the gear again.
 - `src/scene/hole.js`: the black hole. For every pixel it follows the light backwards while gravity bends it, which gives the disc its shape.
@@ -240,6 +254,12 @@ A device gets versions through `colors` + `make`; `opt` inside a version can cha
 - `src/models/kit.js`: the building blocks every device model uses: case, knobs, keys, displays and lights. They pick a finish from `finish.js` by themselves; `clear` in the options of a version gives it a see-through case with circuit boards inside, which fade the deeper they lie (`haze()`), and lets its LEDs light up the plastic (`plasticGlow()`).
 - `src/models/props.js`: stands, racks made for one series (Volca, Behringer Mini, Behringer desktop, Eurorack format) with spacers, upright 19-inch racks, speakers, lamps, extras. Each stand says which gear it holds (`holds`, `take`); `standsFor()` and `putIn()` in `studio.js` use that for the choices in a device's panel. Gear with `mount: true` (the 2600) has its own rack plate.
 - `src/models/rugs.js`: carpets. Patterns are drawn one pixel per knot and turned into wool in `wool()`. A carpet is an item on the floor that nothing collides with; the newest lies on top.
+- `src/models/craft.js`: what furniture is made with: cushions, boards with the grain the right way, and `pack()`, which joins all parts of one material.
+- `src/models/furniture.js`, `src/models/plants.js`, `src/models/things.js`: furniture for on the floor, plants and small things. Things can stand on what returns `surfaces`; `max` is the free height above a shelf. `alongWall()` in `studio.js` picks the place for new furniture.
+- `src/models/furnish.js`: furniture and what hangs on the walls. A wall is a surface like a desk, tipped up: `x` runs along the wall and `z` is minus the height (`sides`, `hang()` and `neat()` in `studio.js`). `parts` says which part of a chair fits under a desk.
+- `src/models/hangings.js`: shelf, clock, record covers, guitar and string lights. `level` = can't be turned, `at` = the height it goes to by itself. What shines is made with `shining()` in `craft.js`.
+- `src/models/neon.js`: the neon sign. Every letter is a list of corners with a rounding, so a new sign is one line in `ABC`.
+- `src/models/window.js`: the window and its views, each drawn once for the day and once for the night. The part you see depends on the direction you look in. `glass()` tells the sun how big the opening is.
 - `src/models/devices.js`: brings all device models together, and holds the simpler ones with approximate sizes.
 - `src/models/sq64.js`: Korg SQ-64.
 - `src/models/airas.js`: Roland AIRA Compact S-1, J-6 and T-8, which share one case.

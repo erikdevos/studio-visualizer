@@ -29,7 +29,7 @@ export function deviceViewer({ h, icons, dot, swatches, about, stage, tempo, pla
   function choices() {
     const reg = REG.get(id), out = [];
     if (reg.variants) { const now = h('span', {}, o.variant), all = Object.entries(reg.variants).map(([k, c]) => { const b = h('button', { type: 'button', role: 'radio', title: k, 'aria-label': k, 'aria-checked': String(k === o.variant), onclick: () => { for (const x of row.children) x.setAttribute('aria-checked', String(x === b)); now.textContent = k; set('variant', k); } }, dot(c)); return b; }), row = h('div', { className: 'versions', role: 'radiogroup', 'aria-label': 'Version' }, all); out.push(row, now); }
-    if (reg.colors) out.push(swatches('Colour', reg.colors, o.color, (c) => set('color', c)));
+    if (reg.colors) out.push(swatches(reg.colorLabel || 'Colour', reg.colors, o.color, (c) => set('color', c), true, reg.colorNames));
     if ('patch' in reg.opt) { const b = h('button', { type: 'button', className: 'opt', 'aria-pressed': String(!!o.patch), onclick: () => { set('patch', !o.patch); b.setAttribute('aria-pressed', String(o.patch)); } }, 'Patch cables'); out.push(b); }
     opts.replaceChildren(...out); opts.hidden = !out.length;
   }

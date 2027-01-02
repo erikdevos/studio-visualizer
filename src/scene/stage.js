@@ -12,7 +12,7 @@ import { Walls } from './walls.js';
 import { Contact } from './contact.js';
 import { Spill } from './spill.js';
 import { Cosmos } from './cosmos.js';
-import { Daylight } from './daylight.js';
+import { Daylight, FACING, SKY, sunFor } from './daylight.js';
 import { Mirror } from './mirror.js';
 
 /** how much is asked of the graphics card: [fewest and most pixels per point, size of the sun's shadows, samples for contact shadows, sharpness while a heavy setup moves] */
@@ -123,7 +123,7 @@ export class Stage {
   setRoom(room) {
     const { light = 0.6, walls, floor, box, size, sky, win = 'none' } = (this.room = room); this.adrift = size === 'space' && this.roomOn;
     const t = light, lit = Math.max(t, box?.on ? Math.min(1, 0.45 + box.power) : 0), warm = new THREE.Color('#ff9d5c').lerp(new THREE.Color('#fff6ea'), Math.min(1, t * 1.5));
-    this.win = this.roomOn && !this.adrift ? win : 'none'; const through = this.win !== 'none'; // less of it comes in, so what does is brighter
+    this.win = this.roomOn && !this.adrift ? (this.panes?.length ? 'panes' : win) : 'none'; SKY.value = t; const through = this.win !== 'none'; // less of it comes in, so what does is brighter
     this.sun.color.copy(warm); this.sun.intensity = lerp(0, through ? 5.8 : 2.6, Math.pow(t, through ? 1 : 1.2)); this.sun.castShadow = t > 0.04;
     this.sunAt = [lerp(-3.4, -1.7, t), lerp(1.5, 3.6, t) - 0.7, lerp(1.6, 2.4, t)];
     this.hemi.intensity = lerp(0.06, 0.42, t ** 0.8); this.hemi.color.set(t < 0.3 ? '#7186b8' : '#dfe8f5');
@@ -134,6 +134,8 @@ export class Stage {
     if (this.adrift) this.launch(sky, t, box); else { this.rim.visible = false; this.hemi.groundColor.set('#8a6f55'); }
     this.look4 = walls; this.back = { wall: walls.back.c, t }; this.box = box; this.backdrop(); if (this.area) this.fit(...this.area);
   }
+  /** windows of your own that hang on a wall: { wall, x, y, w, h, kind }. The sun comes through the first one, and through others in the same wall. */
+  setPanes(list) { this.panes = list; if (this.room) this.setRoom(this.room); }
   /** outer space: another sky and other light on the gear. The light slider is how strong the star shines. */
   launch(sky, t, box) {
     const r = this.renderer, px = r.getPixelRatio(); if (!this.cosmos) { this.cosmos = new Cosmos(r); this.cosmos.setSize(this.host.clientWidth * px, this.host.clientHeight * px, px); this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; }
@@ -144,6 +146,7 @@ export class Stage {
   fit(sp, box, one) {
     this.area = [sp, box, one]; const x = one ? 0 : (box.x0 + box.x1) / 2, z = one ? 0 : (box.z0 + box.z1) / 2, k = one ? 1 : Math.max(1, (Math.hypot(box.x1 - box.x0, box.z1 - box.z0) / 2 + 0.8) / 2.4), sun = this.sun, c = sun.shadow.camera, px = Math.min(4096, (k > 1.25 ? 4096 : 2048) * QUALITY[this.quality][3]);
     this.zBack = sp.zBack; this.house(sp, box, x, z); this.daylight.set(this.win, x, z, k);
+    if (this.win !== 'none' && this.panes?.length) { const w = this.panes[0], [n, u, at] = FACING[w.wall]; this.sunAt = sunFor(w, sp, x, z); this.daylight.through({ n, u, far: at(sp), kind: w.kind, holes: this.panes.filter((p) => p.wall === w.wall).map((p) => [p.x, p.y, p.w / 2, p.h / 2]) }); }
     if (this.sunAt) sun.position.set(x + this.sunAt[0] * k, 0.7 + this.sunAt[1] * k, z + this.sunAt[2] * k); sun.target.position.set(x, 0.7, z); this.rim.position.set(x + 3 * k, 1.35, z - 2.6 * k); this.rim.target.position.set(x, 0.7, z);
     if (c.right !== 2.4 * k) { Object.assign(c, { left: -2.4 * k, right: 2.4 * k, top: 2.4 * k, bottom: -2.4 * k, far: 9 * k }); c.updateProjectionMatrix(); }
     this.top.set(this.box, box, this.zWall, sp.ceil ? sp.h : 0);
@@ -190,7 +193,7 @@ export class Stage {
       if (this.asleep) return; // the device viewer is in front of it
       if (this.flight) { const f = this.flight, k = Math.min(1, (now - f.t) / 700), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; this.camera.position.lerpVectors(f.a, f.A, e); this.controls.target.lerpVectors(f.b, f.B, e); this.controls.dirty = true; if (k === 1) this.flight = null; }
       this.controls.flying = !!this.flight; this.walker ? this.walker.step(now) : this.controls.update(now); const running = onFrame?.(now);
-      this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.look(); if (this.photo?.step(now)) return; if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }
+      this.top.see(this.camera, this.roomOn); if (this.walls.see(this.camera)) this.touch(); /* what hangs on a wall throws a shadow */ if (this.photo?.step(now)) return; if (this.coarse && this.dirty <= 0 && now - this.drawn > 160) this.sharpen(); if (this.dirty > 0) { this.pace(now); this.dirty--; this.last = now; this.composer.render(); }
       else if ((running || (this.adrift && !this.still)) && now - (this.last || 0) > 30) { this.last = now; this.lightsOnly = true; this.composer.render(); this.lightsOnly = false; } // about 30 times a second
     });
   }

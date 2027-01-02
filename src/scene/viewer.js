@@ -41,7 +41,7 @@ export class Viewer {
   clear() { const m = this.model; if (!m) return; this.model = null; m.patch?.removeFromParent(); m.group.removeFromParent(); m.dispose ? m.dispose() : freeTree(m.group); }
   /** keep: another version of the same thing, seen from where you are */
   show(id, o, keep) {
-    this.clear(); const reg = REG.get(id), b = reg.preview ? reg.preview(o, true) : reg.build(o), m = (this.model = { group: new THREE.Group(), dispose: b.dispose }); m.group.add(b.group); this.scene.add(m.group);
+    this.clear(); const reg = REG.get(id), b = reg.preview ? reg.preview(o, true) : reg.build(o), m = (this.model = { group: new THREE.Group(), dispose: b.dispose }); m.group.add(b.group); if (reg.cat === 'wall') b.group.rotation.x = Math.PI / 2; /* upright, as it hangs */ this.scene.add(m.group);
     this.box = new THREE.Box3().setFromObject(b.group); if ((m.patch = patchFor(id, b.jacks))) { m.group.add(m.patch); this.patch(o.patch); }
     const c = this.box.getCenter(new THREE.Vector3()), R = this.box.getSize(new THREE.Vector3()).length() / 2, S = this.sun, k = S.shadow.camera; this.flat = reg.cat === 'device' || reg.cat === 'rug';
     S.target.position.copy(c); S.position.set(-1.3, 2.1, 0.7).normalize().multiplyScalar(R * 4).add(c); Object.assign(k, { left: -R * 1.5, right: R * 1.5, top: R * 1.5, bottom: -R * 1.5, near: R, far: R * 8 }); k.updateProjectionMatrix(); S.shadow.bias = -0.0004; S.shadow.normalBias = R * 0.004; S.shadow.radius = 4;

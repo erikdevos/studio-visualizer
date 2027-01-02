@@ -2,6 +2,7 @@
 // studio.many holds their numbers: empty, or two or more. A stand counts as one item and takes along what is in it.
 import * as THREE from 'three';
 import { REG } from './registry.js';
+import { isHung } from './studio.js';
 import * as plan from './scene/plan.js';
 
 const { PER } = plan, rd = (v) => Math.round(v * 1e4) / 1e4, turned = (r) => rd(Math.atan2(Math.sin(r), Math.cos(r)));
@@ -21,7 +22,7 @@ export class Team {
 
   // ------------------------------------------------------------ choosing
   set(ids) {
-    const st = this.st, all = [...new Set(ids)].filter((i) => st.item(i)), top = all.filter((i) => !all.includes(st.item(i).p));
+    const st = this.st, all = [...new Set(ids)].filter((i, n, L) => st.item(i) && (L.length < 2 || !isHung(st.item(i)))), /* what hangs on a wall is moved on its own */ top = all.filter((i) => !all.includes(st.item(i).p));
     if (top.length < 2) return st.select(top[0] || 0);
     st.pickWire('', false); if (st.sock) { st.sock = 0; st.wires.mark(); }
     st.many = top; st.sel = 0; st.setAt(st.deskOf(st.item(top[top.length - 1]))); st.showFrame(); st.emit('select', null);
@@ -34,7 +35,7 @@ export class Team {
   /** the outline of every item on the screen */
   outlines() {
     const st = this.st, v = new THREE.Vector3(), R = st.stage.renderer.domElement.getBoundingClientRect(); st.stage.scene.updateMatrixWorld(); st.stage.camera.updateMatrixWorld();
-    return st.state.items.filter((it) => !isRug(it)).map((it) => {
+    return st.state.items.filter((it) => !isRug(it) && !isHung(it)).map((it) => {
       const b = new THREE.Box3(), o = [1e9, 1e9, -1e9, -1e9]; for (const m of st.objs.get(it.i).picks) b.expandByObject(m);
       for (let k = 0; k < 8; k++) { v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(st.stage.camera); if (v.z > 1) return null; const x = R.left + ((v.x + 1) / 2) * R.width, y = R.top + ((1 - v.y) / 2) * R.height; o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.max(o[2], x); o[3] = Math.max(o[3], y); }
       return [it.i, ...o];
@@ -61,7 +62,7 @@ export class Team {
   // ------------------------------------------------------------ where everything is in the room
   /** gear that comes out of a stand is laid out next to each other, as it can't keep its place above other gear */
   layout(ids = this.st.many) {
-    const st = this.st, v = new THREE.Vector3(), turn = (it) => (it.p ? turn(st.item(it.p)) : it.s < 0 ? 0 : st.plans[Math.floor(it.s / PER)].r) + (st.surface(it.p, it.s).rack ? 0 : it.r);
+    const st = this.st, v = new THREE.Vector3(), turn = (it) => (it.p ? turn(st.item(it.p)) : it.s < -1 ? st.surface(0, it.s).anchor.parent.rotation.y : it.s < 0 ? 0 : st.plans[Math.floor(it.s / PER)].r) + (st.surface(it.p, it.s).rack ? 0 : it.r);
     const L = ids.map((i) => { const it = st.item(i), sf = st.surface(it.p, it.s), [w, d] = st.dims(it); sf.anchor.updateWorldMatrix(true, false); sf.anchor.localToWorld(v.set(it.x, 0, it.z)); return { it, x: v.x, z: v.z, y: v.y, r: turn(it), w, d, shelf: !!it.p, floor: !it.p && it.s < 0, desk: st.deskOf(it), lvl: it.p || it.s < 0 ? 0 : it.s % PER, sid: it.s }; });
     const quad = (m, x = m.x, z = m.z) => st.corners(x, z, m.r, m.w + AIR, m.d + AIR), put = L.filter((m) => !m.shelf && !m.floor);
     for (const m of L.filter((k) => k.shelf)) {

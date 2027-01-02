@@ -42,6 +42,7 @@ const fromLink = async () => {
 if (!(await fromLink())) open(store.loadCurrent() || example());
 addEventListener('hashchange', fromLink);
 stage.start((now) => { studio.wires.tick(now); if (stage.dirty > 0) studio.glow.place(); const on = clock.tick(now); ui.beat(on ? clock.pos : -1); return on && studio.state.view.lit; });
+setInterval(() => { if (studio.state.items.some((it) => it.t === 'wall-clock')) stage.look(1); }, 20000); // the clock on the wall keeps time
 if (import.meta.env.DEV) window.app = { stage, studio, store, history, clock, ui };
 
 const VIEW_KEYS = { c: 'cables', p: 'patch', l: 'lit', t: 'tags', w: 'room', s: 'contact' };
@@ -81,6 +82,6 @@ addEventListener('keydown', (e) => {
   else if (!it && nav && studio.deskMode && !studio.haul && (k === 'r' || k === '[' || k === ']')) studio.turnDesk(k === ']' || (k === 'r' && e.shiftKey) ? -turn : turn);
   else if (!it || cmd || studio.link) return;
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); studio.remove(); }
-  else if (k === 'r' || k === '[' || k === ']') { studio.rotate(it.r + (k === ']' || (k === 'r' && e.shiftKey) ? -turn : turn)); if (!studio.drag) studio.commit(); ui.inspect(); }
+  else if (k === 'r' || k === '[' || k === ']') { const by = studio.turnStep(it); studio.rotate(it.r + (k === ']' || (k === 'r' && e.shiftKey) ? -by : by)); if (!studio.drag) studio.commit(); ui.inspect(); }
   else if (!range && k.startsWith('arrow')) { e.preventDefault(); studio.nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0); }
 });

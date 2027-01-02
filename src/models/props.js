@@ -11,7 +11,7 @@ import { finish as made } from '../scene/finish.js';
 const up10 = (x) => Math.ceil(x / 10) * 10;
 const mm = (v) => v / 1000;
 /** in metres, so a texture needs to know that there are a thousand millimetres in one */
-const std = ({ roughness: k = 0.5, metalness: q = 0, ...o }) => made(new THREE.MeshStandardMaterial(o), { unit: 1000, coat: [k, q >= 0.6 ? 0.9 : q >= 0.35 ? q * 0.5 : q * 0.2, o.map ? 0.1 : q >= 0.6 ? 0.25 : 0.5, q >= 0.6 ? 1 : 0] });
+export const std = ({ roughness: k = 0.5, metalness: q = 0, ...o }) => made(new THREE.MeshStandardMaterial(o), { unit: 1000, coat: [k, q >= 0.6 ? 0.9 : q >= 0.35 ? q * 0.5 : q * 0.2, o.map ? 0.1 : q >= 0.6 ? 0.25 : 0.5, q >= 0.6 ? 1 : 0] });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
 const box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
 export const rbox = (w, h, d, r, m, x = 0, y = 0, z = 0) => { // rounded box standing on y
@@ -20,12 +20,12 @@ export const rbox = (w, h, d, r, m, x = 0, y = 0, z = 0) => { // rounded box sta
   const bv = Math.min(0.003, d / 4), g = new THREE.ExtrudeGeometry(s, { depth: d - bv * 2, bevelSize: bv, bevelThickness: bv, bevelOffset: -bv, bevelSegments: 2 }); g.translate(0, 0, -d / 2 + bv);
   return mesh(g, m, x, y + b, z);
 };
-const lathe = (pts, m, seg = 40) => mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(mm(x), mm(y))), seg), m);
-const finish = (c) => {
+export const lathe = (pts, m, seg = 40) => mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(mm(x), mm(y))), seg), m);
+export const finish = (c) => {
   if (c === 'oak' || c === 'walnut') { const map = wood(...(c === 'oak' ? ['#d2ad79', '#8f6638', 0.9] : ['#8a5c3e', '#38211a', 1])).clone(); map.repeat.set(0.9, 1.6); map.needsUpdate = true; return std({ map, roughness: 0.6 }); }
   return std({ color: c, roughness: 0.45, metalness: 0.15 });
 };
-const FIN = ['#1d1e20', '#e9e8e3', 'oak', 'walnut'];
+export const FIN = ['#1d1e20', '#e9e8e3', 'oak', 'walnut'];
 
 export const PROPS = {};
 const add = (id, o) => { PROPS[id] = { id, on: ['desk'], opt: {}, ...o }; };
@@ -199,7 +199,7 @@ speaker('monitor-8', 'Studio monitor XL', 250, 390, 300, 8);
 speaker('sub-10', 'Subwoofer', 330, 360, 380, 10, ['floor']);
 
 // ---------------------------------------------------------------- lamps
-const WARM = ['#ffc58a', '#fff1dc', '#ff7a3d', '#ff3f6e', '#7a5cff', '#2fb8ff', '#3ee6a0'];
+export const WARM = ['#ffc58a', '#fff1dc', '#ff7a3d', '#ff3f6e', '#7a5cff', '#2fb8ff', '#3ee6a0'];
 const glow = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 const bulb = (o, k = 1.6) => (o.on ? glow(o.light, 0.5 + k * o.power) : std({ color: '#d8d6cf', roughness: 0.4 }));
 const lamp = (id, o) => add(id, { cat: 'lamp', lights: WARM, ...o, opt: { on: true, power: 0.6, light: '#ffc58a', ...o.opt } });

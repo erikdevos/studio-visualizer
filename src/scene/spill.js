@@ -8,7 +8,7 @@ import { LIT, TIME, level } from './clock.js';
 import { THROUGH, sunlit } from './daylight.js';
 
 /** most lamps at once, size of the patches they are added up in (mm), and how far they reach in metres */
-const MOST = 40, PATCH = 95, REACH = 1.5, CASES = 4; // and for how many see-through cases the sun gets their colour
+const MOST = 96, PATCH = 95, REACH = 1.5, CASES = 4; // and for how many see-through cases the sun gets their colour
 
 // How light or dark a surface is can't be told from a picture of a dark room, so every solid surface leaves that behind in
 // the alpha of the picture: 1 = solid, and what is above that is a quarter of its lightness.
@@ -19,7 +19,7 @@ C.opaque_fragment = C.opaque_fragment.replace(was, `${was}
 gl_FragColor.a = 1. + .25 * dot( diffuseColor.rgb, vec3( .2126, .7152, .0722 ) );
 #endif`);
 
-/** lamps of one device. add: middle [x, y, z], direction, colour, power in square metres of light, and what it does on the clock */
+/** lamps of one device; own = not gear but a light of its own, so it stays on when the lights of the gear are off. add: middle [x, y, z], direction (all zero = all around), colour, power in square metres of light, and what it does on the clock */
 export class Shine {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.beat = []; this.cell = []; this.cells = new Map(); }
   get n() { return this.beat.length / 5; }
@@ -84,16 +84,17 @@ export class Spill {
   sum(camera) {
     const t = TIME.uT.value, run = TIME.uPlay.value, all = [], P = new THREE.Vector3(), N = new THREE.Vector3();
     for (const [s, M] of this.list) {
+      const L = s.own ? 1 : LIT.value; if (!L) continue;
       const sums = new Float64Array(s.cells.size * 10); // colour, weight, place, direction
       for (let i = 0, n = s.n; i < n; i++) {
         const b = s.beat, q = i * 5, v = b[q + 3] + (level(b[q], b[q + 1], b[q + 2], b[q + 3], b[q + 4], t) - b[q + 3]) * run; if (v < 0.01) continue;
-        const o = s.cell[i] * 10, j = i * 3, r = s.col[j] * v, g = s.col[j + 1] * v, l = s.col[j + 2] * v, w = r + g + l; sums[o] += r; sums[o + 1] += g; sums[o + 2] += l; sums[o + 3] += w; for (let a = 0; a < 3; a++) { sums[o + 4 + a] += s.pos[j + a] * w; sums[o + 7 + a] += s.nor[j + a] * w; }
+        const o = s.cell[i] * 10, j = i * 3, r = s.col[j] * v * L, g = s.col[j + 1] * v * L, l = s.col[j + 2] * v * L, w = r + g + l; sums[o] += r; sums[o + 1] += g; sums[o + 2] += l; sums[o + 3] += w; for (let a = 0; a < 3; a++) { sums[o + 4 + a] += s.pos[j + a] * w; sums[o + 7 + a] += s.nor[j + a] * w; }
       }
       for (let o = 0; o < sums.length; o += 10) { const w = sums[o + 3]; if (w < 1e-7) continue; P.set(sums[o + 4] / w, sums[o + 5] / w, sums[o + 6] / w).applyMatrix4(M); N.set(sums[o + 7], sums[o + 8], sums[o + 9]).transformDirection(M); all.push([w, P.addScaledVector(N, 0.006).clone(), N.clone(), sums[o], sums[o + 1], sums[o + 2]]); }
     }
-    all.sort((a, b) => b[0] - a[0]); const u = this.find.material.uniforms, L = LIT.value, air = u.air.value.set(0, 0, 0), V = camera.matrixWorldInverse; u.n.value = Math.min(MOST, all.length);
-    all.forEach(([, p, n, r, g, b], i) => { air.x += r; air.y += g; air.z += b; if (i >= MOST) return; p.applyMatrix4(V); u.lamp.value[i].set(p.x, p.y, p.z, 0.0042); u.aim.value[i].copy(n.transformDirection(V)); u.col.value[i].set(r * L, g * L, b * L); });
-    air.multiplyScalar(0.2 * L); return (this.on = L > 0 && all.length > 0); // what comes back from the walls and the ceiling
+    all.sort((a, b) => b[0] - a[0]); const u = this.find.material.uniforms, air = u.air.value.set(0, 0, 0), V = camera.matrixWorldInverse; u.n.value = Math.min(MOST, all.length);
+    all.forEach(([, p, n, r, g, b], i) => { air.x += r; air.y += g; air.z += b; if (i >= MOST) return; p.applyMatrix4(V); u.lamp.value[i].set(p.x, p.y, p.z, 0.0042); u.aim.value[i].copy(n.transformDirection(V)); u.col.value[i].set(r, g, b); });
+    air.multiplyScalar(0.2); return (this.on = all.length > 0); // what comes back from the walls and the ceiling
   }
   render(r, depth, camera) {
     for (const q of [this.find, this.grow]) { q.material.uniforms.depth.value = depth; q.material.uniforms.back.value.copy(camera.projectionMatrixInverse); }

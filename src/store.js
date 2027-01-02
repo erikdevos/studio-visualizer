@@ -52,13 +52,15 @@ export function sanitize(raw) {
     for (const [k, dv] of Object.entries(reg.opt)) {
       const v = it.o?.[k];
       if (reg.counts?.[k]) o[k] = Math.round(num(v, ...reg.counts[k], dv));
+      else if (reg.texts?.[k]) o[k] = typeof v === 'string' ? v.slice(0, reg.texts[k]) : dv;
       else if (reg.choices?.[k]) o[k] = reg.choices[k].includes(v) ? v : dv;
       else if (typeof dv === 'number') o[k] = k === 'power' ? num(v, 0, 1, dv) : num(v, ...(reg.ranges?.[k] || [dv, dv]), dv);
       else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
       else if (k === 'variant') o[k] = one(v, reg.variants, dv);
       else o[k] = v === 'oak' || v === 'walnut' ? v : hexc(v, dv);
     }
-    ids.add(i); s.items.push({ i, t, p: it.p | 0, s: it.s | 0, x: num(it.x, -16, 16, 0), z: num(it.z, -16, 16, 0), r: num(it.r, -7, 7, 0), o });
+    const hung = reg.on.includes('wall'), at = it.s | 0; // -2 to -5: one of the four walls
+    ids.add(i); s.items.push({ i, t, p: hung ? 0 : it.p | 0, s: hung ? (at < -1 && at > -6 ? at : -2) : Math.max(-1, at), x: num(it.x, -16, 16, 0), z: num(it.z, -16, 16, 0), r: num(it.r, -7, 7, 0), o });
   }
   const base = new Map(s.items.map((x) => [x.i, x]));
   for (const it of s.items) { const p = it.p && base.get(it.p); if (it.p && (!p || p.p || p === it)) { it.p = 0; it.s = 0; } }

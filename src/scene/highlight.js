@@ -6,7 +6,7 @@ import { REG } from '../registry.js';
 
 export const TINT = { one: '#ffd21f', rack: '#2fb4ff', bad: '#ff3b2e' };
 /** "In Volca rack", "On 2-tier stand" */
-export const where = (name) => `${/rack/i.test(name) ? 'In' : 'On'} ${name}`;
+export const where = (name) => `${/rack|bookcase/i.test(name) ? 'In' : 'On'} ${name}`;
 const SEL = 5, HOV = 6;
 
 const frag = `
@@ -48,7 +48,7 @@ export class Highlight {
     this.st = studio; this.pass = new OutlinePass(studio.stage); studio.stage.composer.addPass(this.pass); studio.stage.resize();
     this.tags = ['sel', 'hov'].map((c) => { const e = document.createElement('div'); e.className = `tag ${c}`; e.hidden = true; document.body.append(e); return e; });
   }
-  kind(it) { return REG.get(it.t).cat === 'stand' ? 'rack' : 'one'; }
+  kind(it) { return REG.get(it.t).cat === 'stand' || this.st.objs.get(it.i)?.surfaces ? 'rack' : 'one'; }
   /** what the tag says; the second line tells what comes along */
   text(it) {
     const st = this.st, name = REG.get(it.t).name;

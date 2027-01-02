@@ -110,18 +110,22 @@ const HANG = { curtain, foam, fabric, diffuser };
 /** how far a wall moves back, so its curtain or panels don't end up in the gear */
 export const depthOf = (w) => (w.t === 'open' ? 0 : COVERS[w.k].deep);
 
+/** which way you go along a wall, seen from inside the room: 1 = towards larger x or z */
+export const ALONG = { back: 1, left: -1, right: 1, front: -1 };
+
 export class Walls {
   constructor(scene) {
     this.group = new THREE.Group(); scene.add(this.group); const white = new THREE.MeshStandardMaterial({ color: '#e8e6df', roughness: 0.6 }); this.w = {};
-    for (const k in SIDES) { const g = new THREE.Group(), wall = new THREE.Mesh(new THREE.BufferGeometry(), wallMat()), skirt = new THREE.Mesh(new THREE.BoxGeometry(1, 0.09, 0.016), white), hang = new THREE.Group(); wall.receiveShadow = skirt.receiveShadow = true; g.add(wall, skirt, hang); g.rotation.y = { back: 0, left: Math.PI / 2, right: -Math.PI / 2, front: Math.PI }[k]; this.group.add(g); this.w[k] = { g, wall, skirt, hang, on: false }; }
+    for (const k in SIDES) { const g = new THREE.Group(), wall = new THREE.Mesh(new THREE.BufferGeometry(), wallMat()), skirt = new THREE.Mesh(new THREE.BoxGeometry(1, 0.09, 0.016), white), hang = new THREE.Group(); wall.receiveShadow = skirt.receiveShadow = true; const face = new THREE.Group(); face.rotation.x = Math.PI / 2; /* a surface like a desk, tipped up: x along the wall, z down, y into the room */ g.add(wall, skirt, hang, face); g.rotation.y = { back: 0, left: Math.PI / 2, right: -Math.PI / 2, front: Math.PI }[k]; this.group.add(g); this.w[k] = { g, wall, skirt, hang, face, on: false }; }
   }
   /** one wall: its settings, whether it is there, its middle on the floor, its width and height, and where the desks are in front of it (middle, width) */
   set(k, o, on, x, z, width, high, mid, span) {
-    const q = this.w[k]; q.on = on && o.t !== 'open'; if (!q.on) { q.g.visible = false; return; } q.g.position.set(x, 0, z);
+    const q = this.w[k]; q.on = on && o.t !== 'open'; q.panel = null; if (!q.on) { q.g.visible = false; return; } q.g.position.set(x, 0, z); q.face.position.x = -ALONG[k] * (k === 'back' || k === 'front' ? x : z);
     if (q.width !== width || q.high !== high) { q.width = width; q.high = high; const geo = new THREE.PlaneGeometry(width, high).translate(0, high / 2, 0), P = geo.attributes.position, U = geo.attributes.uv; for (let i = 0; i < 4; i++) U.setXY(i, P.getX(i), P.getY(i)); q.wall.geometry.dispose(); q.wall.geometry = geo; q.skirt.scale.x = width; q.skirt.position.set(0, 0.045, 0.008); }
     if (q.t !== o.t) { q.t = o.t; Object.assign(q.wall.material, texture(o.t)); q.wall.material.roughness = o.t === 'slats' ? 0.6 : o.t === 'concrete' ? 0.8 : 0.95; q.wall.material.needsUpdate = true; } q.skirt.visible = o.t === 'plaster';
     const c = q.wall.material.color.set(o.c), l = new THREE.Color(o.c).getHSL({}).l, M = q.wall.material.userData.mortar.value.set('#a89f94').multiplyScalar(Math.min(1, 0.3 + l * 1.6)); M.lerp(c, step(0.68, 0.82, l)); // a light wall is painted, joints and all
     const wide = o.k === 'curtain' ? width : Math.min(width - 0.2, span), size = `${wide.toFixed(2)}x${o.k === 'curtain' ? railAt(high).toFixed(2) : 0}`, key = [o.k, o.kc, size].join(); q.hang.position.set(o.k === 'curtain' ? 0 : Math.max((wide - width) / 2, Math.min((width - wide) / 2, mid)), o.k === 'curtain' ? 0 : Math.min(0, high - 2.45), 0);
+    if (o.k !== 'none' && o.k !== 'curtain') { const p = q.hang.position; q.panel = [p.x - wide / 2, p.x + wide / 2, 0.88 + p.y, 2.42 + p.y]; }
     if (q.key !== key) {
       const same = q.hang.children[0] && q.key.split(',')[0] === o.k && q.key.split(',')[2] === size; q.key = key;
       if (same && o.k !== 'curtain') q.hang.children[0].material.color.set(o.kc);
@@ -129,6 +133,8 @@ export class Walls {
       else { for (const m of [...q.hang.children]) { m.geometry.dispose(); m.material.dispose(); m.dispose?.(); m.removeFromParent(); } HANG[o.k]?.(wide, o.kc, q.hang, high); if (k !== 'back') q.hang.traverse((m) => { m.castShadow = false; }); }
     }
   }
+  /** is this wall drawn now? */
+  seen(k) { return this.group.visible && this.w[k].g.visible; }
   /** a wall you look at from behind is left out, so it never hides the room; true when that changed */
   see(camera) {
     let n = false; for (const k in this.w) { const q = this.w[k], p = q.g.position, c = camera.position, on = q.on && { back: c.z > p.z, front: c.z < p.z, left: c.x > p.x, right: c.x < p.x }[k]; if (q.g.visible !== on) { q.g.visible = on; n = true; } } return n;
